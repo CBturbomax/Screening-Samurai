@@ -612,6 +612,54 @@ def spot(f):
     return "보통"
 
 
+# ───────────────────────── 별점 (회원님 기준) ─────────────────────────
+# 좋은 회사·센 회사를 넓게 찾는다. 별 하나씩:
+#   ★ 성장 15%+   최근 분기 매출 YoY 15% 이상
+#   ★ 꾸준        최근 4분기 모두 15% 이상
+#   ★ 가속·턴어라운드  앞 3분기 평균보다 +5%p 빨라짐(10% 이상) 또는 역성장·적자에서 돌아섬
+#   ★ 마진        영업이익률 전년비 개선, 적어도 유지(−1%p 안)
+#   ★ 주가 강함    RS 70 이상
+STARS = ["성장 15%+", "꾸준", "가속·턴어라운드", "마진", "주가 강함"]
+STAGE_KO = {"초입": "초기", "한창": "중기", "후반": "후기", "꺾임": "둔화"}
+
+
+def star(f):
+    yo, om, od = f["yo"], f["om"], f["od"]
+    cy = yo[-1]
+    commodity = f["sect"] in COMMODITY and not ai_tag(f["k"])
+    if f["stale"] or cy is None or f["sect"] in FIN_SECT or commodity or f["pts"][-1]["rev"] <= 0:
+        return None
+    c4 = clean(last(yo, 4))
+    prev3 = clean(yo[-4:-1])
+    s1 = cy >= 15
+    s2 = len(c4) == 4 and min(c4) >= 15
+    accel = cy >= 10 and len(prev3) >= 2 and cy - statistics.mean(prev3) >= 5
+    past = clean(yo[-8:-2])
+    old_om = clean(om[-8:-3])
+    turn = cy >= 5 and (om[-1] or -1) > 0 and ((past and min(past) < 0) or (old_om and min(old_om) < 0))
+    s3 = accel or turn
+    s4 = od[-1] is not None and od[-1] >= -1
+    s5 = (f.get("rs") or 0) >= 70
+    flags = [s1, s2, s3, s4, s5]
+    if not (s1 or s3) or sum(flags) < 3:                   # 성장이 있어야 하고, 별 셋 이상
+        return None
+    tr = []
+    if s2: tr.append("꾸준")
+    elif s1: tr.append("15%+")
+    if accel: tr.append("가속")
+    if turn: tr.append("턴어라운드")
+    if s4: tr.append("마진 개선" if (od[-1] or 0) >= 1 else "마진 유지")
+    if s5: tr.append("주가 강함")
+    a4 = clean(last(yo, 4))
+    notes = [pct(cy),
+             " / ".join(pct(v) for v in last(yo, 4)),
+             ("가속 " + pp(cy - statistics.mean(prev3)) if accel else "") + (" · " if accel and turn else "") + ("턴어라운드" if turn else "") or "–",
+             f"{pct(om[-1], False)} ({pp(od[-1])})" if om[-1] is not None else "–",
+             f"RS {f.get('rs')}"]
+    return dict(s=sum(flags), f="".join("1" if x else "0" for x in flags), tr=tr, t=notes,
+                st=STAGE_KO.get(stage_growth(yo), ""))
+
+
 # 등급 기록 (신규 진입)
 HIST_P = os.path.join(HERE, "data", "history.json")
 try:
@@ -619,33 +667,29 @@ try:
         HIST = json.load(fp)
 except (OSError, ValueError):
     HIST = {}
-snap = {}
+STAR = {}
+for k, f in F_ALL.items():
+    r = star(f)
+    if r:
+        STAR[k] = r
+# 친구 6패턴은 '유형' 꼬리표로만(느슨하게: 10점 중 6점 이상)
+PTAG = {}
 for pid, lst in HITS.items():
     for k, r in lst:
-        s = snap.get(k, "......")
-        snap[k] = s[:pid - 1] + r["g"] + s[pid:]
+        if k in STAR:
+            PTAG.setdefault(k, []).append(pid)
+snap = {k: str(r["s"]) for k, r in STAR.items()}
 older = sorted(d for d in HIST if d <= (TODAY - timedelta(days=6)).isoformat())
 prev = HIST.get(older[-1]) if older else None
 prev_day = older[-1] if older else None
+if prev and any(len(v) == 6 for v in prev.values()):     # 예전(등급) 기록은 비교하지 않는다
+    prev, prev_day = None, None
 HIST[TODAY.isoformat()] = snap
 HIST = {d: HIST[d] for d in sorted(HIST)[-120:]}
 os.makedirs(os.path.dirname(HIST_P), exist_ok=True)
 with open(HIST_P, "w", encoding="utf-8") as fp:
     json.dump(HIST, fp, ensure_ascii=False, separators=(",", ":"))
-
-# 화면에 실을 종목: A 전부 + B 는 시장·패턴별 점수 상위 40
-LIST = {}
-for pid in HITS:
-    lst = HITS[pid]
-    lst.sort(key=lambda x: (-(x[1]["g"] == "A"), -x[1]["sc"], -(F_ALL[x[0]].get("rs") or 0)))
-    keep, cnt = [], {}
-    for k, r in lst:
-        m = k.split(":")[0]
-        if r["g"] == "A":                                  # 화면엔 '맞는 종목'(A)만 싣는다
-            keep.append((k, r))
-            if r["g"] == "B":
-                cnt[m] = cnt.get(m, 0) + 1
-    LIST[pid] = keep
+LIST = {"all": sorted(STAR, key=lambda k: (-STAR[k]["s"], -(F_ALL[k].get("rs") or 0)))}
 
 
 def r1(v, nd=1):
@@ -717,10 +761,8 @@ def fy_table(k, f):
 
 
 STOCKS = {}
-for pid, lst in LIST.items():
-    for k, _ in lst:
-        if k in STOCKS:
-            continue
+if True:
+    for k in LIST["all"]:
         f = F_ALL[k]
         pts = f["pts"]
         long_idx = list(range(max(0, len(pts) - 20), len(pts)))      # 5년(20분기)
@@ -733,29 +775,21 @@ for pid, lst in LIST.items():
             rs=f.get("rs"), spot=spot(f), ai=ai_tag(k), per=r1(f["per"]), pbr=r1(f["pbr"], 2), nx=NEXT.get(k, "")[:10] if NEXT.get(k, "9999") != "9999" else "",
             q=q, y=[r1(yoy_of(pts, i)) for i in long_idx], om=[r1(opm(pts[i])) for i in long_idx], fy=fy_table(k, f),
             w=[w[0], [round(x, 2) for x in w[1]]] if w else None,
-            pv=(prev or {}).get(k, "......") if prev is not None else None)
+            pv=int((prev or {}).get(k, "0")) if prev is not None else None,
+            s=STAR[k]["s"], sf=STAR[k]["f"], tr=STAR[k]["tr"], t=STAR[k]["t"], st=STAR[k]["st"], pt=PTAG.get(k, []))
 
-HITS_OUT = {pid: [dict(k=k, g=r["g"], sc=r["sc"], m="".join(r["m"]), t=r["t"], st=r["st"]) for k, r in lst]
-            for pid, lst in LIST.items()}
 UNIV = {m: sum(1 for f in F_ALL.values() if f["mkt"] == m) for m in ("us", "jp", "hk")}
-ALLCOUNT = {pid: {m: {"A": 0, "B": 0, "aA": 0, "aB": 0} for m in ("us", "jp", "hk")} for pid in HITS}
-for pid, lst in HITS.items():
-    for k, r in lst:
-        c = ALLCOUNT[pid][k.split(":")[0]]
-        c[r["g"]] += 1
-        if ai_tag(k):
-            c["a" + r["g"]] += 1
 asof = max((f["px"][0] for f in F_ALL.values()), default=TODAY.isoformat())
 
-DATA = dict(asof=asof, today=TODAY.isoformat(), prev=prev_day, univ=UNIV, counts=ALLCOUNT,
-            patterns=PATTERNS, hits=HITS_OUT, stocks=STOCKS)
+DATA = dict(asof=asof, today=TODAY.isoformat(), prev=prev_day, univ=UNIV, stars=STARS,
+            patterns=[dict(id=p["id"], short=p["short"]) for p in PATTERNS], order=LIST["all"], stocks=STOCKS)
 with open(os.path.join(HERE, "template.html"), encoding="utf-8") as fp:
     tpl = fp.read()
 blob = json.dumps(DATA, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
 html = tpl.replace("/*__DATA__*/null", blob)
 with open(os.path.join(HERE, "index.html"), "w", encoding="utf-8") as fp:
     fp.write(html)
+from collections import Counter
 print("대상", UNIV, "· 화면 종목", len(STOCKS), "· index.html", len(html) // 1024, "KB")
-for p in PATTERNS:
-    c = ALLCOUNT[p["id"]]
-    print(f"  {p['id']} {p['short']:<6}", {m: f"A{c[m]['A']}/B{c[m]['B']}" for m in c})
+for m in ("us", "jp", "hk"):
+    print(" ", m, dict(sorted(Counter(STAR[k]["s"] for k in STAR if k.startswith(m)).items(), reverse=True)))
