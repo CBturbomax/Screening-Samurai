@@ -203,7 +203,7 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
 <div class="sticky"><div class="bar"><nav class="chips" id="mchips"></nav><span class="sep"></span><nav class="chips" id="aichips"></nav></div></div>
 
 <section id="s1">
- <div class="sh"><span class="no">01</span><h2 id="h1t">한눈에</h2><span class="d">패턴 × 시장별 A등급 수 · 칸을 누르면 그 종목으로</span></div>
+ <div class="sh"><span class="no">01</span><h2 id="h1t">한눈에</h2><span class="d">패턴 × 시장별 맞는 종목 수 · 칸을 누르면 그 종목으로</span></div>
  <div class="kpis" id="kpis"></div>
  <div class="heat" id="heat"></div>
  <div class="take" id="take1"></div>
@@ -219,7 +219,6 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
 <section id="s3">
  <div class="sh"><span class="no">03</span><h2>종목</h2><span class="d">줄을 누르면 체크 근거와 차트</span><span class="n" id="s3n"></span></div>
  <div class="tools">
-  <nav class="chips" id="gchips"></nav>
   <input id="q" placeholder="이름·코드 검색">
   <span class="cnt" id="cnt"></span>
  </div>
@@ -227,14 +226,14 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
 </section>
 
 <section id="s4">
- <div class="sh"><span class="no">04</span><h2>먼저 볼 것</h2><span class="d">A등급 × 주가가 주도·눌림 자리 · 실적일 가까운 순</span></div>
+ <div class="sh"><span class="no">04</span><h2>먼저 볼 것</h2><span class="d">조건 맞음 × 주가가 주도·눌림 자리 · 실적일 가까운 순</span></div>
  <div class="watch" id="watch"></div>
 </section>
 
 <section id="s5">
  <div class="sh"><span class="no">05</span><h2>읽는 법</h2></div>
  <div class="cols3">
-  <div class="card y"><h4>등급</h4>패턴마다 체크 5개.<br>● 맞음 · ◐ 일부 · ○ 안 맞음 · ? 자료 없음.<br><b style="color:#fff">A</b> = ● 4개 이상(핵심 체크 포함)<br><b style="color:#fff">B</b> = 점수 6/10 이상<br>등급은 사업 숫자만 본다. 주가는 따로.</div>
+  <div class="card y"><h4>맞는 종목</h4>패턴마다 체크 5개.<br>● 맞음 · ◐ 일부 · ○ 안 맞음 · ? 자료 없음.<br>5개 중 ● 4개 이상(핵심 체크 포함)이면 올린다.<br>사업 숫자만 본다. 주가는 따로.</div>
   <div class="card b"><h4>주가 자리</h4><b style="color:#fff">RS</b> = 3·6·12개월 수익률로 매긴 시장 안 백분위(99가 최강).<br><b style="color:#fff">주도</b> RS 70↑ · 고점 −15% 안<br><b style="color:#fff">눌림</b> 고점 −15~40%<br><b style="color:#fff">소외</b> RS 25 미만 또는 −40% 밑</div>
   <div class="card o"><h4>한계</h4>숫자로 잡히는 것만 본다 — 점유율·분사 일정·경영진 교체 같은 사건은 못 본다.<br>원자재 업종은 ①~⑤에서 뺐다. 인수합병으로 매출이 뛴 것도 걸릴 수 있다.<br>12MF PER은 올해·내년 컨센을 남은 달로 섞은 값. 회사 공식 수치 아님.<br>AI 구분 = 어닝사무라이 테마 + 회사 설명 낱말 + 손으로 적은 목록. 빠진 이름이 있을 수 있다.</div>
  </div>
@@ -272,7 +271,7 @@ const isNew=(k,pid)=>{const s=D.stocks[k];return s.pv!=null&&s.pv[pid-1]!=='A'&&
 const U=D.univ,tot=U.us+U.jp+U.hk;
 function mchips(){
  const c=m=>D.patterns.reduce((a,p)=>a+(m==='all'?['us','jp','hk'].reduce((b,x)=>b+CN(D.counts[p.id][x],'A'),0):CN(D.counts[p.id][m],'A')),0);
- $('#mchips').innerHTML=[['all','전체']].concat(['us','jp','hk'].map(m=>[m,MK[m][0]])).map(([m,n])=>`<button data-m="${m}" class="${st.mkt===m?'on':''}">${m!=='all'?`<i style="background:${MK[m][1]}"></i>`:''}${n}<b>A ${c(m)}</b></button>`).join('');
+ $('#mchips').innerHTML=[['all','전체']].concat(['us','jp','hk'].map(m=>[m,MK[m][0]])).map(([m,n])=>`<button data-m="${m}" class="${st.mkt===m?'on':''}">${m!=='all'?`<i style="background:${MK[m][1]}"></i>`:''}${n}</button>`).join('');
 }
 $('#mchips').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.mkt=b.dataset.m;st.open=null;renderAll()};
 function aichips(){$('#aichips').innerHTML=[['all','AI 구분 없이'],['ai','AI 관련'],['non','AI 아님']].map(([v,n])=>`<button data-a="${v}" class="${st.ai===v?'on':''}">${n}</button>`).join('')}
@@ -288,9 +287,9 @@ function render1(){
  const newA=hasPrev?aStocks.filter(k=>BYK[k].some(h=>isNew(k,h.pid))):[];
  const soon=aStocks.filter(k=>{const d=dday(D.stocks[k].nx);return d!=null&&d>=0&&d<=14});
  $('#kpis').innerHTML=`
- <div class="card kpi"><div class="l">A등급 종목</div><div class="v">${aStocks.length.toLocaleString()}<small>개</small></div><div class="s">${st.ai==='all'?`그중 AI 관련 ${aStocks.filter(k=>D.stocks[k].ai).length}개 · `:''}패턴 기준 ${aAll.toLocaleString()}건</div></div>
- <div class="card kpi"><div class="l">새로 A 된 종목</div><div class="v">${hasPrev?newA.length:'–'}${hasPrev?'<small>개</small>':''}</div><div class="s">${hasPrev?mdd(D.prev)+' 대비':'오늘부터 기록 — 다음 주부터 보임'}</div></div>
- <div class="card kpi"><div class="l">2주 안에 실적 (A)</div><div class="v">${soon.length}<small>개</small></div><div class="s">${soon.slice().sort((a,b)=>D.stocks[a].nx<D.stocks[b].nx?-1:1).slice(0,3).map(k=>esc(D.stocks[k].n)).join(' · ')}</div></div>`;
+ <div class="card kpi"><div class="l">맞는 종목</div><div class="v">${aStocks.length.toLocaleString()}<small>개</small></div><div class="s">${st.ai==='all'?`그중 AI 관련 ${aStocks.filter(k=>D.stocks[k].ai).length}개`:''}</div></div>
+ <div class="card kpi"><div class="l">새로 들어온 종목</div><div class="v">${hasPrev?newA.length:'–'}${hasPrev?'<small>개</small>':''}</div><div class="s">${hasPrev?mdd(D.prev)+' 대비':'오늘부터 기록 — 다음 주부터 보임'}</div></div>
+ <div class="card kpi"><div class="l">2주 안에 실적</div><div class="v">${soon.length}<small>개</small></div><div class="s">${soon.slice().sort((a,b)=>D.stocks[a].nx<D.stocks[b].nx?-1:1).slice(0,3).map(k=>esc(D.stocks[k].n)).join(' · ')}</div></div>`;
  const mx=Math.max(1,...D.patterns.flatMap(p=>['us','jp','hk'].map(m=>CN(D.counts[p.id][m],'A'))));
  let h=`<div></div>`+['us','jp','hk'].map(m=>`<div class="hd"><span style="color:${MK[m][1]}">■</span> ${MK[m][0]}</div>`).join('');
  for(const p of D.patterns){
@@ -298,7 +297,7 @@ function render1(){
   for(const m of ['us','jp','hk']){
    const c0=D.counts[p.id][m],c={A:CN(c0,'A'),B:CN(c0,'B')},t=c.A/mx,dim=st.mkt!=='all'&&st.mkt!==m;
    const bg=`color-mix(in srgb,#FFCB05 ${Math.round(8+t*70)}%,#161d25)`,fg=t>.45?'#0f1419':'#fff';
-   h+=`<div class="cell${dim?' dim':''}" data-p="${p.id}" data-m="${m}" style="background:${bg};color:${fg}"><span class="a">${c.A}</span><span class="b" style="color:${fg};opacity:.8">B ${c.B}${st.ai==='all'?`<br>AI ${c0.aA}`:''}</span></div>`;
+   h+=`<div class="cell${dim?' dim':''}" data-p="${p.id}" data-m="${m}" style="background:${bg};color:${fg}"><span class="a">${c.A}</span>${st.ai==='all'?`<span class="b" style="color:${fg};opacity:.8">AI ${c0.aA}</span>`:''}</div>`;
   }
  }
  $('#heat').innerHTML=h;
@@ -309,13 +308,13 @@ function render1(){
  $('#take1').innerHTML=`<span class="lb">요약</span>지금 가장 붐비는 패턴은 <b>${NUM[rk[0].id]} ${esc(rk[0].short)}</b>, 가장 비어 있는 패턴은 <b>${NUM[rk[5].id]} ${esc(rk[5].short)}</b>.<br>`+
   ms.map(m=>`${MK[m][0]}은 ${NUM[best(m).id]} ${esc(best(m).short)}`).join(' · ')+`이 가장 많다.`+aiLine(aStocks);
 }
-$('#heat').onclick=e=>{const c=e.target.closest('.cell');if(!c)return;st.mkt=c.dataset.m;st.pid=+c.dataset.p;st.grade='A';st.open=null;renderAll();$('#s2').scrollIntoView({behavior:'smooth'})};
+$('#heat').onclick=e=>{const c=e.target.closest('.cell');if(!c)return;st.mkt=c.dataset.m;st.pid=+c.dataset.p;st.open=null;renderAll();$('#s2').scrollIntoView({behavior:'smooth'})};
 
 function aiLine(ks){if(st.ai!=='all'||!ks.length)return '';const ai=ks.filter(k=>D.stocks[k].ai),c=g=>ai.filter(k=>D.stocks[k].ai===g).length;
- return `<br>A등급 ${ks.length}개 중 AI 관련은 <b>${ai.length}개(${Math.round(ai.length/ks.length*100)}%)</b> — 반도체 ${c('반도체')} · 인프라(서버·망·광·전력) ${c('인프라')} · 플랫폼 ${c('플랫폼')}.`}
+ return `<br>맞는 종목 ${ks.length}개 중 AI 관련은 <b>${ai.length}개(${Math.round(ai.length/ks.length*100)}%)</b> — 반도체 ${c('반도체')} · 인프라(서버·망·광·전력) ${c('인프라')} · 플랫폼 ${c('플랫폼')}.`}
 /* ── 02 패턴 탭 + 산점도 ── */
 function rows(){
- return D.hits[st.pid].filter(h=>inM(h.k)&&(st.grade==='AB'||h.g==='A'));
+ return D.hits[st.pid].filter(h=>inM(h.k));
 }
 function render2(){
  $('#ptabs').innerHTML=D.patterns.map(p=>{const n=D.hits[p.id].filter(h=>inM(h.k)&&h.g==='A').length;return `<button data-p="${p.id}" class="${st.pid===p.id?'on':''}">${NUM[p.id]} ${esc(p.short)}<b>${n}</b></button>`}).join('');
@@ -353,9 +352,9 @@ function drawScatter(){
   s+=`<text x="${cx}" y="${cy}" fill="#fff" font-size="${fs}" font-weight="700" text-anchor="middle" pointer-events="none" paint-order="stroke" stroke="#161d25" stroke-width="3">${esc(S.n.length>9?S.n.slice(0,9)+'…':S.n)}</text>`}
  s+='</svg>';
  const p=D.patterns[st.pid-1];
- el.innerHTML=`<div class="chart-title">${NUM[p.id]} ${esc(p.short)} — ${st.ai==='ai'?'AI 관련 ':st.ai==='non'?'AI 아닌 ':''}${st.grade==='A'?'A등급':'A·B등급'} ${rs.length}개<small>점 크기 = 시총</small></div>
+ el.innerHTML=`<div class="chart-title">${NUM[p.id]} ${esc(p.short)} — ${st.ai==='ai'?'AI 관련 ':st.ai==='non'?'AI 아닌 ':''}맞는 종목 ${rs.length}개<small>점 크기 = 시총</small></div>
  <div class="chart-note">세로 = 52주 고점 대비(−60% 밑은 바닥에 붙임) · 가로 = 상대강도</div>${s}
- <div class="legend">${['us','jp','hk'].filter(m=>st.mkt==='all'||st.mkt===m).map(m=>`<span><i style="background:${MK[m][2]}"></i>${MK[m][0]}</span>`).join('')}<span><i style="background:#9aa7b4"></i>A</span><span><i class="h" style="border-color:#9aa7b4"></i>B</span></div>
+ <div class="legend">${['us','jp','hk'].filter(m=>st.mkt==='all'||st.mkt===m).map(m=>`<span><i style="background:${MK[m][2]}"></i>${MK[m][0]}</span>`).join('')}</div>
  <div class="src">자료: 어닝사무라이(야후 주가·SEC·stockanalysis)</div>`;
  $('#s2n').textContent=`${st.mkt==='all'?'세 시장':MK[st.mkt][0]} · ${D.asof}`;
 }
@@ -364,14 +363,13 @@ $('#scatter').addEventListener('mousemove',e=>{const d=e.target.closest('.dot');
  if(!d){hideTip();return}
  d.dataset.f=d.getAttribute('fill');d.dataset.o=d.getAttribute('fill-opacity');d.classList.add('hl');d.setAttribute('fill','#FFCB05');d.setAttribute('fill-opacity','1');
  const S=D.stocks[d.dataset.k],h=D.hits[st.pid].find(x=>x.k===d.dataset.k);
- showTip(e,`<b>${esc(S.n)}</b> ${esc(d.dataset.k.split(':')[1])} · ${MK[S.m][0]}<br>${h.g}등급 <span style="letter-spacing:2px">${h.m}</span> · ${esc(h.st||'')}<br>고점 대비 ${sp(S.px[7]===0?0:-S.px[7])} · RS ${S.rs} · 1년 ${sp(S.px[5])}`)});
+ showTip(e,`<b>${esc(S.n)}</b> ${esc(d.dataset.k.split(':')[1])} · ${MK[S.m][0]}<br><span style="letter-spacing:2px">${h.m}</span> · ${esc(h.st||'')}<br>고점 대비 ${sp(S.px[7]===0?0:-S.px[7])} · RS ${S.rs} · 1년 ${sp(S.px[5])}`)});
 $('#scatter').addEventListener('mouseleave',hideTip);
 $('#scatter').addEventListener('click',e=>{const d=e.target.closest('.dot');if(!d)return;openRow(d.dataset.k)});
 
 /* ── 03 표 ── */
 const COLS=[
  {k:'n',t:'종목',c:'l',v:h=>D.stocks[h.k].n},
- {k:'g',t:'등급',v:h=>h.g==='A'?1:0},
  {k:'st',t:'단계',c:'hm hm2',v:h=>({'초입':4,'한창':3,'후반':2,'꺾임':1}[h.st]||0)},
  {k:'sc',t:'체크',v:h=>h.sc},
  {k:'y',t:'매출 YoY',v:h=>last(D.stocks[h.k].y)},
@@ -391,8 +389,7 @@ function spark(a,w=70,h=20){const v=(a||[]).slice(-6);const c=v.filter(x=>x!=nul
  const li=v.length-1;return `<svg class="sk" width="${w}" height="${h}" style="vertical-align:middle;margin-right:6px">${z}<path d="${d}" fill="none" stroke="#5B9BD5" stroke-width="1.6"/>${v[li]!=null?`<circle cx="${X(li)}" cy="${Y(v[li])}" r="2.6" fill="#FFCB05"/>`:''}</svg>`}
 function dots(m){return `<span class="dots">${[...m].map(c=>`<span class="${{'●':'F','◐':'H','○':'N','?':'U'}[c]}">${c}</span>`).join('')}</span>`}
 function render3(){
- $('#gchips').innerHTML=[['A','A만'],['AB','A + B']].map(([g,n])=>`<button data-g="${g}" class="${st.grade===g?'on':''}">${n}</button>`).join('');
- let rs=rows();
+  let rs=rows();
  if(st.q){const q=st.q.toLowerCase();rs=rs.filter(h=>(D.stocks[h.k].n+' '+h.k).toLowerCase().includes(q))}
  const col=COLS.find(c=>c.k===st.sort.k);
  rs.sort((a,b)=>{const x=col.v(a),y=col.v(b);if(x==null&&y==null)return 0;if(x==null)return 1;if(y==null)return -1;
@@ -402,7 +399,6 @@ function render3(){
  $('#tbl tbody').innerHTML=rs.length?rs.map(h=>{const S=D.stocks[h.k],code=h.k.split(':')[1],y=last(S.y),dd=dday(S.nx);
   return `<tr class="r${st.open===h.k?' open':''}" data-k="${h.k}">
   <td class="l nm"><i style="background:${MK[S.m][1]}"></i><b>${esc(S.n)}</b><small>${esc(code)}</small>${S.ai?`<span class="ai">${AIL[S.ai]}</span>`:''}${isNew(h.k,st.pid)?'<span class="new">NEW</span>':''}</td>
-  <td><span class="g ${h.g}">${h.g}</span></td>
   <td class="hm hm2">${h.st?`<span class="tag ${h.st}">${h.st}</span>`:''}</td>
   <td title="${p.checks.map((c,i)=>c+' '+h.m[i]).join(' · ')}">${dots(h.m)}</td>
   <td>${spark(S.y)}<span class="${cls(y)}">${sp(y)}</span></td>
@@ -419,7 +415,6 @@ function render3(){
  $('#s3n').textContent=`${NUM[st.pid]} ${p.short} · ${st.mkt==='all'?'세 시장':MK[st.mkt][0]}`;
  if(st.open)drawDetail(st.open);
 }
-$('#gchips').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.grade=b.dataset.g;st.open=null;render3();drawScatter()};
 $('#q').oninput=e=>{st.q=e.target.value.trim();render3()};
 $('#tbl thead').onclick=e=>{const th=e.target.closest('th');if(!th)return;const k=th.dataset.k;
  st.sort=st.sort.k===k?{k,d:-st.sort.d}:{k,d:k==='n'||k==='nx'||k==='per'||k==='d52'?1:-1};render3()};
@@ -427,7 +422,6 @@ $('#tbl tbody').onclick=e=>{if(e.target.closest('.det'))return;const tr=e.target
  st.open=st.open===tr.dataset.k?null:tr.dataset.k;render3()};
 function openRow(k){
  const h=D.hits[st.pid].find(x=>x.k===k);if(!h)return;
- if(h.g==='B'&&st.grade==='A')st.grade='AB';
  st.q='';$('#q').value='';st.open=k;render3();
  const tr=document.querySelector(`tr.r[data-k="${CSS.escape(k)}"]`);if(tr)tr.scrollIntoView({behavior:'smooth',block:'start'});
 }
@@ -437,8 +431,8 @@ function unitOf(S){const mx=Math.max(...S.q.map(q=>Math.abs(q.r||0)));const cur=
  const c2=cur||'(현지 통화)';return mx>=1e12?[1e12,'조'+c2]:[1e8,'억'+c2]}
 function detail(h){
  const S=D.stocks[h.k],p=D.patterns[st.pid-1],code=h.k.split(':')[1];
- const others=(BYK[h.k]||[]).filter(x=>x.pid!==st.pid).map(x=>`<span class="pb">${NUM[x.pid]} ${x.g}</span>`).join('');
- return `<div class="dbox"><div class="dhead"><h3>${esc(S.n)}</h3><span class="mu">${esc(code)} · ${MK[S.m][0]} · 시총 $${f1(S.cap)}B</span>${S.ai?`<span class="ai" style="margin:0">${AIL[S.ai]}</span>`:''}<span class="g ${h.g}">${h.g}</span>${h.st?`<span class="tag ${h.st}">${h.st}</span>`:''}${others?'<span class="mu" style="font-size:13px">다른 패턴</span>'+others:''}${S.d?`<div class="ds">${esc(S.d)}</div>`:''}</div>
+ const others=(BYK[h.k]||[]).filter(x=>x.pid!==st.pid).map(x=>`<span class="pb">${NUM[x.pid]} ${esc(D.patterns[x.pid-1].short)}</span>`).join('');
+ return `<div class="dbox"><div class="dhead"><h3>${esc(S.n)}</h3><span class="mu">${esc(code)} · ${MK[S.m][0]} · 시총 $${f1(S.cap)}B</span>${S.ai?`<span class="ai" style="margin:0">${AIL[S.ai]}</span>`:''}${h.st?`<span class="tag ${h.st}">${h.st}</span>`:''}${others?'<span class="mu" style="font-size:13px">다른 패턴</span>'+others:''}${S.d?`<div class="ds">${esc(S.d)}</div>`:''}</div>
  <div class="dgrid"><div><div class="cks">${p.checks.map((c,i)=>`<div class="ckr"><span class="mk dots">${dots(h.m[i])}</span><span class="lb">${esc(c)}</span><span class="nt">${esc(h.t[i])}</span></div>`).join('')}</div>
  <div class="nums"><div><small>12MF PER</small><b>${S.per==null?'–':f1(S.per)+'배'}</b></div><div><small>PBR</small><b>${S.pbr==null?'–':S.pbr.toFixed(2)+'배'}</b></div><div><small>고점 대비</small><b>${S.px[7]==null?'–':S.px[7]===0?'신고가':'−'+f1(S.px[7])+'%'}</b></div><div><small>다음 실적</small><b>${S.nx?mdd(S.nx):'–'}</b></div></div></div>
  <div class="mini" id="mini"></div></div></div>`;

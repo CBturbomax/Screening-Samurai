@@ -645,7 +645,7 @@ for pid in HITS:
     keep, cnt = [], {}
     for k, r in lst:
         m = k.split(":")[0]
-        if r["g"] == "A" or cnt.get(m, 0) < 40:
+        if r["g"] == "A":                                  # 화면엔 '맞는 종목'(A)만 싣는다
             keep.append((k, r))
             if r["g"] == "B":
                 cnt[m] = cnt.get(m, 0) + 1
