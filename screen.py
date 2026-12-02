@@ -114,6 +114,58 @@ def ko_name(k):
     return (FC.get(k) or {}).get("name") or HKNAME.get(k) or code
 
 
+# ───────────────────────── AI 관련 구분 ─────────────────────────
+# 수기 테마(어닝사무라이 companies*.py) 먼저, 없으면 회사 설명(한글·원문)·이름에서 낱말로 찾는다.
+DESC_RAW = {k: (v.get("t") or "") for k, v in ((load("desc.json", {}) or {}).get("stocks") or {}).items()}
+THEME_AI = {"AI·반도체": "반도체", "반도체 장비·소재": "반도체", "반도체 장비": "반도체", "반도체 소재": "반도체",
+            "반도체·전자부품": "반도체", "반도체·하드웨어": "반도체", "기판·패키징": "인프라",
+            "광통신·전선": "인프라", "하드웨어·네트워크": "인프라"}
+AI_RULES = [
+    ("반도체", re.compile(r"반도체|메모리 ?반도체|D램|DRAM|낸드|NAND|HBM|웨이퍼|파운드리|노광|식각|증착|EUV|"
+                        r"semiconductor|wafer|foundr|lithograph|\bGPU|\bDRAM|\bNAND|\bASIC|"
+                        r"半導体|ウエハ|ウェーハ|フォトレジスト", re.I)),
+    ("인프라", re.compile(r"데이터 ?센터|data ?cent(er|re)|hyperscal|광통신|광트랜시버|광모듈|광섬유|광케이블|"
+                          r"optical (network|transceiver|module|communication|fib)|transceiver|interconnect|"
+                          r"AI 서버|AI server|サーバ|データセンタ|光ファイバ|光通信", re.I)),
+    ("플랫폼", re.compile(r"인공지능|생성형 ?AI|\bAI ?(플랫폼|모델|소프트웨어|솔루션|에이전트|데이터)|"
+                             r"artificial intelligence|machine learning|large language|generative AI|"
+                             r"AI[- ](powered|driven|native|platform|infrastructure|data)|accelerated computing|人工知能|生成AI", re.I)),
+]
+# 설명이 비어 있거나 낱말로 안 잡히는 이름난 AI 투자 사슬 — 손으로 적는다(시장:코드 → 구분)
+AI_SEED = {}
+for _t, _codes in {
+    "인프라": "us:COHR us:LITE us:CIEN us:ANET us:CLS us:FN us:AAOI us:CRDO us:ALAB us:MRVL us:SMCI us:DELL us:HPE "
+             "us:VRT us:APH us:GLW us:JBL us:WDC us:STX us:NTAP us:PSTG us:GEV us:ETN us:PWR us:CEG us:VST us:TLN "
+             "us:BE us:HUBB us:POWL us:MOD us:NVT us:CRWV us:NBIS us:IREN us:APLD us:EQIX us:DLR "
+             "jp:5803 jp:5801 jp:5802 jp:4062 jp:6787 jp:6501 jp:6504 jp:6503 jp:5333 "
+             "hk:06869 hk:00285 hk:02382",
+    "플랫폼": "us:MSFT us:GOOGL us:GOOG us:META us:AMZN us:ORCL us:PLTR us:SNOW us:NOW us:APP us:TEM us:AI "
+             "us:PATH us:SOUN us:DDOG us:MDB jp:9984 jp:3993 hk:09988 hk:09888 hk:00020 hk:02513",
+}.items():
+    for _k in _codes.split():
+        AI_SEED[_k] = _t
+NOT_AI = re.compile(r"감자칩|포테이토|chips? (and|&) (snack|salsa)|tortilla", re.I)
+
+
+def ai_tag(k):
+    """'반도체'(칩·장비·소재) / '인프라'(서버·네트워크·광·전력) / '플랫폼'(AI 모델·클라우드·소프트웨어) / '' """
+    if k in AI_SEED:
+        return AI_SEED[k]
+    mkt, code = k.split(":", 1)
+    mod = {"jp": companies, "us": companies_us, "hk": companies_hk}.get(mkt)
+    if mod and code in getattr(mod, "NOTABLE", {}):
+        t = THEME_AI.get(mod.NOTABLE[code][2])
+        if t:
+            return t
+    txt = " ".join([DESC.get(k, ""), DESC_RAW.get(k, ""), (FC.get(k) or {}).get("name", "")])
+    if NOT_AI.search(txt):
+        return ""
+    for tag, rx in AI_RULES:
+        if rx.search(txt):
+            return tag
+    return ""
+
+
 # ───────────────────────── 업종 ─────────────────────────
 FIN_SECT = {"Finance", "Financial Services", "銀行", "証券", "保険", "その他金融", "Real Estate", "不動産"}
 # 원자재 가격 따라 매출이 출렁이는 업종 — 성장 패턴(①~⑤)에서 뺀다. 가격 사이클은 구조 변화가 아니다.
@@ -352,7 +404,8 @@ def screen(f):
     yo, om, od, oy = f["yo"], f["om"], f["od"], f["oy"]
     y4, y6 = last(yo, 4), last(yo, 6)
     cy, py = yo[-1], (yo[-2] if len(yo) > 1 else None)
-    growth_ok = f["sect"] not in FIN_SECT and f["sect"] not in COMMODITY and f["pts"][-1]["rev"] > 0
+    commodity = f["sect"] in COMMODITY and not ai_tag(f["k"])   # 전선(후지쿠라 등)은 비철이어도 AI 인프라
+    growth_ok = f["sect"] not in FIN_SECT and not commodity and f["pts"][-1]["rev"] > 0
     big = f["cap"] >= 5
 
     CORE = {1: 1, 2: 0, 3: 1, 4: 1, 5: 0, 6: 1}           # 패턴의 핵심 체크(●가 아니면 A 못 받음)
@@ -622,7 +675,7 @@ for pid, lst in LIST.items():
             n=ko_name(k), d=(DESC.get(k) or "")[:90], m=f["mkt"], sec=f["sect"], cap=round(f["cap"], 1),
             cur=f["cur"], pc=f["fc"].get("curPrice") or "",
             px=[f["px"][0], f["px"][1]] + [r1(v) for v in f["px"][2:8]],
-            rs=f.get("rs"), spot=spot(f), per=r1(f["per"]), pbr=r1(f["pbr"], 2), nx=NEXT.get(k, "")[:10] if NEXT.get(k, "9999") != "9999" else "",
+            rs=f.get("rs"), spot=spot(f), ai=ai_tag(k), per=r1(f["per"]), pbr=r1(f["pbr"], 2), nx=NEXT.get(k, "")[:10] if NEXT.get(k, "9999") != "9999" else "",
             q=q, y=[r1(v) for v in f["yo"]], om=[r1(v) for v in f["om"]],
             w=[w[0], [round(x, 2) for x in w[1]]] if w else None,
             pv=(prev or {}).get(k, "......") if prev is not None else None)
@@ -630,10 +683,13 @@ for pid, lst in LIST.items():
 HITS_OUT = {pid: [dict(k=k, g=r["g"], sc=r["sc"], m="".join(r["m"]), t=r["t"], st=r["st"]) for k, r in lst]
             for pid, lst in LIST.items()}
 UNIV = {m: sum(1 for f in F_ALL.values() if f["mkt"] == m) for m in ("us", "jp", "hk")}
-ALLCOUNT = {pid: {m: {"A": 0, "B": 0} for m in ("us", "jp", "hk")} for pid in HITS}
+ALLCOUNT = {pid: {m: {"A": 0, "B": 0, "aA": 0, "aB": 0} for m in ("us", "jp", "hk")} for pid in HITS}
 for pid, lst in HITS.items():
     for k, r in lst:
-        ALLCOUNT[pid][k.split(":")[0]][r["g"]] += 1
+        c = ALLCOUNT[pid][k.split(":")[0]]
+        c[r["g"]] += 1
+        if ai_tag(k):
+            c["a" + r["g"]] += 1
 asof = max((f["px"][0] for f in F_ALL.values()), default=TODAY.isoformat())
 
 DATA = dict(asof=asof, today=TODAY.isoformat(), prev=prev_day, univ=UNIV, counts=ALLCOUNT,
