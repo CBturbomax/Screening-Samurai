@@ -313,7 +313,7 @@ function rows(){
 function render2(){
  $('#ptabs').innerHTML=D.patterns.map(p=>{const n=D.hits[p.id].filter(h=>inM(h.k)&&h.g==='A').length;return `<button data-p="${p.id}" class="${st.pid===p.id?'on':''}">${NUM[p.id]} ${esc(p.short)}<b>${n}</b></button>`}).join('');
  const p=D.patterns[st.pid-1];
- $('#pinfo').innerHTML=`<span class="nm">${NUM[p.id]} ${esc(p.name)}</span><span class="cs">본인 사례 · ${esc(p.cases)}</span><div class="ck">${p.checks.map((c,i)=>`<span><em>${i+1}</em>${esc(c)}</span>`).join('')}</div>`;
+ $('#pinfo').innerHTML=`<span class="nm">${NUM[p.id]} ${esc(p.name)}</span><span class="cs">사례 · ${esc(p.cases)}</span><div class="ck">${p.checks.map((c,i)=>`<span><em>${i+1}</em>${esc(c)}</span>`).join('')}</div>`;
  drawScatter();
 }
 $('#ptabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.pid=+b.dataset.p;st.open=null;render2();render3()};
