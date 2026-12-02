@@ -206,11 +206,10 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
  <div class="sh"><span class="no">01</span><h2 id="h1t">한눈에</h2><span class="d">패턴 × 시장별 맞는 종목 수 · 칸을 누르면 그 종목으로</span></div>
  <div class="kpis" id="kpis"></div>
  <div class="heat" id="heat"></div>
- <div class="take" id="take1"></div>
 </section>
 
 <section id="s2">
- <div class="sh"><span class="no">02</span><h2>조건 × 주가 자리</h2><span class="d">조건이 맞는데 주가가 어디 있나</span><span class="n" id="s2n"></span></div>
+ <div class="sh"><span class="no">02</span><h2>지금 주가 위치</h2><span class="d">고점에서 얼마나 빠졌고, 시장 안에서 얼마나 센가</span><span class="n" id="s2n"></span></div>
  <div class="ptabs" id="ptabs"></div>
  <div class="card pinfo" id="pinfo"></div>
  <div class="card chart" id="scatter"></div>
@@ -305,7 +304,7 @@ function render1(){
  const sum=p=>ms.reduce((b,m)=>b+CN(D.counts[p.id][m],'A'),0);
  const rk=D.patterns.slice().sort((a,b)=>sum(b)-sum(a));
  const best=m=>D.patterns.slice().sort((a,b)=>CN(D.counts[b.id][m],'A')-CN(D.counts[a.id][m],'A'))[0];
- $('#take1').innerHTML=`<span class="lb">요약</span>지금 가장 붐비는 패턴은 <b>${NUM[rk[0].id]} ${esc(rk[0].short)}</b>, 가장 비어 있는 패턴은 <b>${NUM[rk[5].id]} ${esc(rk[5].short)}</b>.<br>`+
+ if(0)$('#take1').innerHTML=`<span class="lb">요약</span>지금 가장 붐비는 패턴은 <b>${NUM[rk[0].id]} ${esc(rk[0].short)}</b>, 가장 비어 있는 패턴은 <b>${NUM[rk[5].id]} ${esc(rk[5].short)}</b>.<br>`+
   ms.map(m=>`${MK[m][0]}은 ${NUM[best(m).id]} ${esc(best(m).short)}`).join(' · ')+`이 가장 많다.`+aiLine(aStocks);
 }
 $('#heat').onclick=e=>{const c=e.target.closest('.cell');if(!c)return;st.mkt=c.dataset.m;st.pid=+c.dataset.p;st.open=null;renderAll();$('#s2').scrollIntoView({behavior:'smooth'})};
@@ -371,7 +370,7 @@ $('#scatter').addEventListener('click',e=>{const d=e.target.closest('.dot');if(!
 const COLS=[
  {k:'n',t:'종목',c:'l',v:h=>D.stocks[h.k].n},
  {k:'st',t:'단계',c:'hm hm2',v:h=>({'초입':4,'한창':3,'후반':2,'꺾임':1}[h.st]||0)},
- {k:'sc',t:'체크',v:h=>h.sc},
+ {k:'sc',t:'조건 5개',v:h=>h.sc},
  {k:'y',t:'매출 YoY',v:h=>last(D.stocks[h.k].y)},
  {k:'om',t:'영업이익률',c:'hm hm2',v:h=>last(D.stocks[h.k].om)},
  {k:'per',t:'12MF PER',v:h=>D.stocks[h.k].per},
