@@ -630,13 +630,19 @@ def star(f):
     if f["stale"] or cy is None or f["sect"] in FIN_SECT or commodity or f["pts"][-1]["rev"] <= 0:
         return None
     c4 = clean(last(yo, 4))
+    b4 = clean(yo[-8:-4])                                  # 그 앞 4분기(1년 전)
     prev3 = clean(yo[-4:-1])
     s1 = cy >= 15
-    s2 = len(c4) == 4 and min(c4) >= 15
-    accel = cy >= 10 and len(prev3) >= 2 and cy - statistics.mean(prev3) >= 5
+    # 꾸준: 최근 4분기 평균 15% 이상, 한 분기도 10% 밑으로 안 빠짐(14%짜리 한 분기에 떨어지지 않게)
+    s2 = len(c4) == 4 and statistics.mean(c4) >= 15 and min(c4) >= 10
+    # 가속: 낮았다가 다시 빨라짐 — 최근 1년 평균이 그 앞 1년 평균보다 +5%p, 또는 최근 분기가 앞 3분기보다 +5%p
+    yr_acc = len(c4) >= 3 and len(b4) >= 3 and statistics.mean(c4) >= 10 and statistics.mean(c4) - statistics.mean(b4) >= 5
+    q_acc = cy >= 10 and len(prev3) >= 2 and cy - statistics.mean(prev3) >= 5
+    accel = yr_acc or q_acc
     past = clean(yo[-8:-2])
     old_om = clean(om[-8:-3])
-    turn = cy >= 5 and (om[-1] or -1) > 0 and ((past and min(past) < 0) or (old_om and min(old_om) < 0))
+    # 턴어라운드: 뚜렷한 역성장(−3% 밑) 또는 영업적자에서 돌아섬
+    turn = cy >= 5 and (om[-1] or -1) > 0 and ((past and min(past) <= -3) or (old_om and min(old_om) < 0))
     s3 = accel or turn
     s4 = od[-1] is not None and od[-1] >= -1
     s5 = (f.get("rs") or 0) >= 70
@@ -653,7 +659,7 @@ def star(f):
     a4 = clean(last(yo, 4))
     notes = [pct(cy),
              " / ".join(pct(v) for v in last(yo, 4)),
-             ("가속 " + pp(cy - statistics.mean(prev3)) if accel else "") + (" · " if accel and turn else "") + ("턴어라운드" if turn else "") or "–",
+             ("가속 " + (f"1년 평균 {pct(statistics.mean(b4))} → {pct(statistics.mean(c4))}" if yr_acc else pp(cy - statistics.mean(prev3))) if accel else "") + (" · " if accel and turn else "") + ("턴어라운드" if turn else "") or "–",
              f"{pct(om[-1], False)} ({pp(od[-1])})" if om[-1] is not None else "–",
              f"RS {f.get('rs')}"]
     return dict(s=sum(flags), f="".join("1" if x else "0" for x in flags), tr=tr, t=notes,
