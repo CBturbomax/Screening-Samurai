@@ -366,9 +366,9 @@ PATTERNS = [
     dict(id=2, short="브랜드·확장", name="수요 폭발 브랜드 + 지역 확장",
          checks=["꾸준한 성장", "안정성", "가격 전가", "수요 확인", "내년 성장"], ab=["꾸준", "안정", "가격", "수요", "내년"]),
     dict(id=3, short="구조적 개선", name="트렌드·구조적 개선",
-         checks=["매출 반전", "이익률 개선", "개선 연속", "이익 급증", "가이던스 상향"], ab=["반전", "이익률", "연속", "이익", "가이던스"]),
+         checks=["매출 회복", "이익률 개선", "개선 연속", "이익 급증", "가이던스 상향"], ab=["회복", "이익률", "연속", "이익", "가이던스"]),
     dict(id=4, short="병목 해소", name="유통·공급 병목 해소",
-         checks=["전엔 더딤", "가속 폭", "두 분기 연속", "성장 크기", "마진 유지"], ab=["더딤", "가속", "연속", "크기", "마진"]),
+         checks=["전엔 더딤", "1년 가속 폭", "두 분기 연속", "성장 크기", "마진 유지"], ab=["더딤", "가속", "연속", "크기", "마진"]),
     dict(id=5, short="단기 폭발", name="단기 폭발 트렌드",
          checks=["매출 폭발", "이익 폭발", "연속성", "꺾임 없음", "내년 성장"], ab=["매출", "이익", "연속", "안꺾임", "내년"]),
     dict(id=6, short="재평가", name="분사·구조조정·밸류업 재평가",
@@ -395,183 +395,186 @@ def stage_growth(yo):
     return "한창"
 
 
-def screen(f):
-    """패턴별 체크 5개(표시·숫자 한 토막)와 단계."""
+CONS_RX = re.compile(r"소매|매장|의류|패션|화장품|뷰티|식품|음료|외식|레스토랑|식당|커피|장난감|완구|게임|캐릭터|애니메이션|"
+                     r"엔터테인먼트|볼링|노래방|외식|신발|운동화|시계|스포츠용품|골프|아웃도어|가구|생활용품|잡화|애완|반려|여행|호텔|크루즈|피트니스|헬스장|"
+                     r"retailer|restaurant|apparel|footwear|beverage|snack|cosmetic|skincare|toy|video game|"
+                     r"fitness|cruise|hotel|fashion|小売|外食|食品|飲料|化粧品|玩具|ゲーム|衣料|靴|時計", re.I)
+JP_CONS = {"小売業", "食品", "食料品", "繊維", "繊維製品", "その他製造", "その他製品"}
+HK_CONS = {"Consumer Cyclical", "Consumer Defensive"}
+
+
+def consumer(f):
+    """소비재·브랜드 회사인가. 업종 꼬리표가 시장마다 제각각이라(나스닥이 랄프 로렌을 'Industrials'로 적는다)
+    일본·홍콩은 업종, 미국은 회사 설명 낱말로 본다. 일본·홍콩도 설명에 소비재 낱말이 있으면 넣는다(산리오·카시오)."""
+    txt = " ".join([DESC.get(f["k"], ""), DESC_RAW.get(f["k"], "")])
+    if f["mkt"] == "jp" and f["sect"] in JP_CONS:
+        return True
+    if f["mkt"] == "hk" and f["sect"] in HK_CONS:
+        return True
+    return bool(CONS_RX.search(txt))
+
+
+def screen(f, force=()):
+    """패턴별 체크 5개(● ◐ ○ ?)와 숫자 한 토막, 단계.
+    문턱(gate)은 '새 후보'를 찾을 때만 쓴다. force 에 든 패턴(자료에 실린 종목)은 문턱 없이 채점한다."""
     out = {}
     yo, om, od, oy = f["yo"], f["om"], f["od"], f["oy"]
     y4, y6 = last(yo, 4), last(yo, 6)
     cy, py = yo[-1], (yo[-2] if len(yo) > 1 else None)
-    commodity = f["sect"] in COMMODITY and not ai_tag(f["k"])   # 전선(후지쿠라 등)은 비철이어도 AI 인프라
-    growth_ok = f["sect"] not in FIN_SECT and not commodity and f["pts"][-1]["rev"] > 0
-    big = f["cap"] >= 5
-    gd = f["guide"]                                        # (가이던스 변화 %, 무엇의 가이던스) 또는 None
+    c4, b4 = clean(y4), clean(yo[-8:-4])
+    a4 = statistics.mean(c4) if c4 else None
+    a_b4 = statistics.mean(b4) if b4 else None
+    commodity = f["sect"] in COMMODITY and not ai_tag(f["k"])
+    growth_ok = f["sect"] not in FIN_SECT and not commodity and f["pts"][-1]["rev"] > 0 and not f["stale"]
+    cons = consumer(f)
+    gd = f["guide"]
     m_guide = mark(gd[0] if gd else None, lambda v: v >= 3, lambda v: v >= 0)
     t_guide = f"{gd[1]} {pct(gd[0])}" if gd else "가이던스 없음"
-
-    CORE = {1: 1, 2: 0, 3: 1, 4: 1, 5: 0, 6: 1}           # 패턴의 핵심 체크(●가 아니면 못 올라감)
+    run = 0
+    for v in reversed(od):
+        if v is not None and v > 0:
+            run += 1
+        else:
+            break
 
     def pack(pid, marks, notes, stage):
         sc = sum(2 if m == F else 1 if m == H else 0 for m in marks)
-        nf = marks.count(F)
-        g = "A" if nf >= 4 and marks.count(U) <= 1 and marks[CORE[pid]] == F else "B" if sc >= 6 else "C"
-        out[pid] = dict(g=g, sc=sc, m=marks, t=notes, st=stage)
+        out[pid] = dict(sc=sc, m=marks, t=notes, st=stage)
 
-    if growth_ok and not f["stale"]:
-        # ① 독·과점
+    def on(pid, gate):
+        return gate or pid in force
+
+    # ① 커지는 시장을 독·과점
+    if on(1, growth_ok and f["cap"] >= 5 and (cy or 0) >= 8):
         lead_cap = 30 if f["mkt"] == "us" else 10
-        if big and cy is not None and cy >= 8 and (om[-1] is None or om[-1] >= 10):
-            c4 = clean(y4)
-            n10 = sum(1 for v in c4 if v >= 10)
-            m1 = mark(n10 if len(c4) >= 4 else None, lambda v: v >= 4, lambda v: v >= 3)
-            m2 = F if (f["cap"] >= lead_cap and (om[-1] or 0) >= 25) else H if (f["cap"] >= lead_cap or (om[-1] or 0) >= 25) else N
-            prev3 = clean(yo[-4:-1])
-            acc = cy - statistics.mean(prev3) if prev3 else None
-            m3 = mark(acc, lambda v: v >= 0, lambda v: v >= -3)
-            m4 = mark(od[-1], lambda v: v >= 1, lambda v: v >= -1)
-            a4, b4 = clean(om[-4:]), clean(om[-8:-4])
-            dm = statistics.mean(a4) - statistics.mean(b4) if len(a4) >= 3 and len(b4) >= 3 else None
-            m5 = mark(dm, lambda v: v >= 1, lambda v: v >= -1)
-            pack(1, [m1, m2, m3, m4, m5],
-                 [" / ".join(pct(v) for v in y4),
-                  f"${f['cap']:.0f}B · 이익률 {pct(om[-1], False)}",
-                  f"{pct(cy)} (앞 평균 {pct(statistics.mean(prev3)) if prev3 else '–'})",
-                  pp(od[-1]),
-                  pp(dm)],
-                 stage_growth(yo))
+        n10 = sum(1 for v in c4 if v >= 10)
+        m1 = mark(n10 if len(c4) >= 4 else None, lambda v: v >= 4, lambda v: v >= 3)
+        m2 = F if (f["cap"] >= lead_cap and (om[-1] or 0) >= 25) else H if (f["cap"] >= lead_cap or (om[-1] or 0) >= 25) else N
+        prev3 = clean(yo[-4:-1])
+        acc = cy - statistics.mean(prev3) if prev3 and cy is not None else None
+        m3 = mark(acc, lambda v: v >= 0, lambda v: v >= -3)
+        m4 = mark(od[-1], lambda v: v >= 1, lambda v: v >= -1)
+        a, b = clean(om[-4:]), clean(om[-8:-4])
+        dm = statistics.mean(a) - statistics.mean(b) if len(a) >= 3 and len(b) >= 3 else None
+        m5 = mark(dm, lambda v: v >= 1, lambda v: v >= -1)
+        pack(1, [m1, m2, m3, m4, m5],
+             [" / ".join(pct(v) for v in y4), f"${f['cap']:.0f}B · 이익률 {pct(om[-1], False)}",
+              f"{pct(cy)} (앞 평균 {pct(statistics.mean(prev3)) if prev3 else '–'})", pp(od[-1]), pp(dm)],
+             stage_growth(yo))
 
-        # ② 브랜드 + 지역 확장 (소비 업종만)
-        if f["sect"] in CONSUMER and cy is not None and cy > 0:
-            c6 = clean(y6)
-            n5 = sum(1 for v in c6 if v >= 5)
-            m1 = mark(n5 if len(c6) >= 5 else None, lambda v: v >= len(c6), lambda v: v >= len(c6) - 1)
-            sd = statistics.pstdev(c6) if len(c6) >= 4 else None
-            m2 = mark(sd, lambda v: v <= 5, lambda v: v <= 10)
-            a4, b4 = clean(om[-4:]), clean(om[-8:-4])
-            dm = statistics.mean(a4) - statistics.mean(b4) if len(a4) >= 3 and len(b4) >= 3 else None
-            m3 = mark(dm, lambda v: v >= 0, lambda v: v >= -1)
-            if f["mon"]:
-                pos = sum(1 for v in f["mon"]["v"] if v > 0)
-                m4 = F if pos == len(f["mon"]["v"]) else H if pos >= len(f["mon"]["v"]) - 2 else N
-                t4 = f"{f['mon']['metric']} {len(f['mon']['v'])}달 중 {pos}달 + ({pct(f['mon']['v'][-1])})"
-            elif f["surp"]:
-                pos = sum(1 for v in f["surp"] if v > 0)
-                m4 = F if pos == len(f["surp"]) else H if pos >= len(f["surp"]) - 1 else N
-                t4 = f"서프라이즈 {len(f['surp'])}번 중 {pos}번"
-            else:
-                m4, t4 = U, "–"
-            m5 = mark(f["g_rev"], lambda v: v >= 8, lambda v: v >= 4)
-            pack(2, [m1, m2, m3, m4, m5],
-                 [f"{len(c6)}분기 중 {n5}번 +5%↑",
-                  f"편차 {sd:.0f}%p" if sd is not None else "–",
-                  pp(dm),
-                  t4,
-                  f"내년 매출 {pct(f['g_rev'])}"],
-                 stage_growth(yo))
+    # ② 수요 폭발 브랜드 + 지역 확장
+    if on(2, growth_ok and cons and (cy or 0) > 0):
+        c6 = clean(y6)
+        n5 = sum(1 for v in c6 if v >= 5)
+        m1 = mark(n5 if len(c6) >= 4 else None, lambda v: v >= len(c6), lambda v: v >= len(c6) - 1)
+        sd = statistics.pstdev(c6) if len(c6) >= 4 else None
+        m2 = mark(sd, lambda v: v <= 5, lambda v: v <= 10)
+        a, b = clean(om[-4:]), clean(om[-8:-4])
+        dm = statistics.mean(a) - statistics.mean(b) if len(a) >= 3 and len(b) >= 3 else None
+        m3 = mark(dm, lambda v: v >= 0, lambda v: v >= -1.5)
+        if f["mon"]:
+            pos = sum(1 for v in f["mon"]["v"] if v > 0)
+            m4 = F if pos == len(f["mon"]["v"]) else H if pos >= len(f["mon"]["v"]) - 2 else N
+            t4 = f"{f['mon']['metric']} {len(f['mon']['v'])}달 중 {pos}달 + ({pct(f['mon']['v'][-1])})"
+        elif f["surp"]:
+            pos = sum(1 for v in f["surp"] if v > 0)
+            m4 = F if pos == len(f["surp"]) else H if pos >= len(f["surp"]) - 1 else N
+            t4 = f"서프라이즈 {len(f['surp'])}번 중 {pos}번"
+        else:
+            m4, t4 = U, "–"
+        m5 = mark(f["g_rev"], lambda v: v >= 8, lambda v: v >= 4)
+        pack(2, [m1, m2, m3, m4, m5],
+             [f"{len(c6)}분기 중 {n5}번 +5%↑", f"편차 {sd:.0f}%p" if sd is not None else "–", pp(dm), t4,
+              f"내년 매출 {pct(f['g_rev'])}"], stage_growth(yo))
 
-        # ③ 구조적 개선
-        past = clean(yo[-8:-2])
-        if past and min(past) <= 0 and cy is not None and cy >= 0 and od[-1] is not None and od[-1] >= 1:
-            turned = cy >= 5 and (py or -99) >= 0
-            m1 = F if turned else H if cy >= 0 else N
-            m2 = mark(od[-1], lambda v: v >= 4, lambda v: v >= 2)
-            run = 0
-            for v in reversed(od):
-                if v is not None and v > 0:
-                    run += 1
-                else:
-                    break
-            m3 = F if run >= 3 else H if run == 2 else N
-            m4 = mark(oy[-1], lambda v: v >= 40, lambda v: v >= 15)
-            st = "초입" if run <= 2 else "한창"
-            if run >= 3 and len(clean(od[-3:])) == 3 and od[-1] < max(clean(od[-3:])) * 0.5:
-                st = "후반"
-            pack(3, [m1, m2, m3, m4, m_guide],
-                 [f"{pct(min(past))} → {pct(cy)}",
-                  f"{pct(om[-1], False)} ({pp(od[-1])})",
-                  f"{run}분기 연속",
-                  pct(oy[-1]),
-                  t_guide], st)
+    # ③ 트렌드·구조적 개선 — 이익률이 좋아지는 소비재(재고 정리·정가 판매·인식 개선)
+    if on(3, growth_ok and cons and od[-1] is not None and od[-1] >= 1 and (cy or -99) >= -5):
+        rec = (cy - a_b4) if (cy is not None and a_b4 is not None) else None
+        m1 = mark(rec, lambda v: v >= 3, lambda v: v >= -2)
+        m2 = mark(od[-1], lambda v: v >= 3, lambda v: v >= 1)
+        m3 = F if run >= 3 else H if run == 2 else N
+        m4 = mark(oy[-1], lambda v: v >= 30, lambda v: v >= 10)
+        st = "초입" if run <= 2 else "한창"
+        if run >= 3 and len(clean(od[-3:])) == 3 and od[-1] < max(clean(od[-3:])) * 0.5:
+            st = "후반"
+        pack(3, [m1, m2, m3, m4, m_guide],
+             [f"1년 전 평균 {pct(a_b4)} → {pct(cy)}", f"{pct(om[-1], False)} ({pp(od[-1])})", f"{run}분기 연속",
+              pct(oy[-1]), t_guide], st)
 
-        # ④ 병목 해소 — 더디던 매출이 갑자기 빨라짐
-        base = clean(yo[-6:-2])
-        if len(base) >= 3 and cy is not None:
-            b = statistics.mean(base)
-            if 0 <= b < 12 and cy - b >= 8 and cy >= 12:
-                m1 = mark(b, lambda v: v < 8, lambda v: v < 12)
-                m2 = mark(cy - b, lambda v: v >= 15, lambda v: v >= 8)
-                m3 = F if (py is not None and py >= b + 8) else H if (py is not None and py >= b + 3) else N
-                m4 = mark(cy, lambda v: v >= 20, lambda v: v >= 12)
-                m5 = mark(od[-1], lambda v: v >= 0, lambda v: v >= -2)
-                pack(4, [m1, m2, m3, m4, m5],
-                     [f"앞 평균 {pct(b)}",
-                      pp(cy - b),
-                      f"직전 {pct(py)}",
-                      pct(cy),
-                      pp(od[-1])],
-                     "초입" if m3 == N else "한창")
+    # ④ 유통·공급 병목 해소 — 더디던(또는 덜 빠르던) 매출이 1년 단위로 빨라짐
+    if on(4, growth_ok and cons and (cy or 0) >= 10 and a4 is not None and a_b4 is not None and a4 - a_b4 >= 5):
+        m1 = mark(a_b4, lambda v: v < 15, lambda v: v < 25)
+        m2 = mark(None if a4 is None or a_b4 is None else a4 - a_b4, lambda v: v >= 15, lambda v: v >= 5)
+        last2 = clean(yo[-2:])
+        m3 = F if (a_b4 is not None and len(last2) == 2 and min(last2) >= a_b4 + 5) else H if (a_b4 is not None and last2 and last2[-1] >= a_b4 + 5) else N
+        m4 = mark(cy, lambda v: v >= 20, lambda v: v >= 12)
+        m5 = mark(od[-1], lambda v: v >= 0, lambda v: v >= -2)
+        pack(4, [m1, m2, m3, m4, m5],
+             [f"1년 전 평균 {pct(a_b4)}", f"{pct(a_b4)} → {pct(a4)}", " / ".join(pct(v) for v in last2), pct(cy), pp(od[-1])],
+             "초입" if m3 != F else "한창")
 
-        # ⑤ 단기 폭발
-        y3 = clean(last(yo, 3))
-        if y3 and max(y3) >= 30 and cy is not None and (om[-1] or -1) > 0:
-            m1 = mark(cy, lambda v: v >= 40, lambda v: v >= 25)
-            m2 = mark(oy[-1], lambda v: v >= 60, lambda v: v >= 25)
-            m3 = mark(py, lambda v: v >= 40, lambda v: v >= 25)
-            pk = max(clean(last(yo, 6)))
-            m4 = F if cy >= pk - 5 else H if cy >= 20 else N
-            nx = f["g_eps"] if f["g_eps"] is not None else f["g_rev"]
-            m5 = mark(nx, lambda v: v >= 20, lambda v: v >= 5)
-            c4 = clean(last(yo, 4))
-            if cy < 20 or cy < pk * 0.5:
-                st = "꺾임"
-            elif cy < pk - 5:
-                st = "후반"
-            elif sum(1 for v in c4 if v >= 30) <= 2:
-                st = "초입"
-            else:
-                st = "한창"
-            pack(5, [m1, m2, m3, m4, m5],
-                 [pct(cy),
-                  pct(oy[-1]),
-                  f"직전 {pct(py)}",
-                  f"정점 대비 {pp(cy - pk)}",
-                  (f"내년 EPS {pct(f['g_eps'])}" if f["g_eps"] is not None else f"내년 매출 {pct(f['g_rev'])}")],
-                 st)
+    # ⑤ 단기 폭발 트렌드
+    y3 = clean(last(yo, 3))
+    if on(5, growth_ok and cons and y3 and max(y3) >= 20 and (om[-1] or -1) > 0):
+        m1 = mark(cy, lambda v: v >= 30, lambda v: v >= 15)
+        m2 = mark(oy[-1], lambda v: v >= 50, lambda v: v >= 20)
+        m3 = mark(py, lambda v: v >= 30, lambda v: v >= 15)
+        pk = max(clean(last(yo, 6)) or [0])
+        m4 = U if cy is None else F if cy >= pk - 5 else H if cy >= 15 else N
+        nx = f["g_eps"] if f["g_eps"] is not None else f["g_rev"]
+        m5 = mark(nx, lambda v: v >= 15, lambda v: v >= 0)
+        c4_ = clean(last(yo, 4))
+        if cy is None or cy < 10 or cy < pk * 0.5:
+            st = "꺾임"
+        elif cy < pk - 5:
+            st = "후반"
+        elif sum(1 for v in c4_ if v >= 30) <= 2:
+            st = "초입"
+        else:
+            st = "한창"
+        pack(5, [m1, m2, m3, m4, m5],
+             [pct(cy), pct(oy[-1]), f"직전 {pct(py)}", f"정점 대비 {pp(None if cy is None else cy - pk)}",
+              (f"내년 EPS {pct(f['g_eps'])}" if f["g_eps"] is not None else f"내년 매출 {pct(f['g_rev'])}")], st)
 
-    # ⑥ 재평가 — 금융 포함
-    cheap_pbr = f["pbr"] is not None and f["pbr"] <= 1.5
-    cheap_per = f["per"] is not None and f["per"] <= 15
-    if (cheap_pbr or cheap_per) and f["cap"] >= 1:
-        m1 = F if ((f["pbr"] or 9) <= 1.0 or (f["per"] or 99) <= 10) else H
-        jp = f["mkt"] == "jp"                                # 일본은 자사주·ROE 문턱이 낮다(밸류업 출발점이 다르다)
+    # ⑥ 분사·구조조정·밸류업 재평가 — 싸거나, 자사주로 주식 수가 줄거나
+    cheap = (f["pbr"] is not None and f["pbr"] <= 1.5) or (f["per"] is not None and f["per"] <= 15)
+    buyback = f["sh2"] is not None and f["sh2"] <= -4
+    if on(6, (cheap or buyback) and f["cap"] >= 1):
+        jp = f["mkt"] == "jp"
+        m1 = F if ((f["pbr"] or 9) <= 1.0 or (f["per"] or 99) <= 10) else H if cheap else N
         m2 = mark(f["sh2"], lambda v: v <= (-4 if jp else -6), lambda v: v <= -2)
         m3 = mark(f["roe"], lambda v: v >= (8 if jp else 10), lambda v: v >= (5 if jp else 7))
         m4 = mark(f["g_eps"], lambda v: v >= 5, lambda v: v >= 0)
         r12 = f["px"][5]
         st = "" if r12 is None else "초입" if r12 < 10 else "한창" if r12 < 50 else "후반"
-        cheap = " · ".join(x for x in [f"PBR {f['pbr']:.1f}" if f["pbr"] else "", f"PER {f['per']:.0f}" if f["per"] else ""] if x)
+        cheap_t = " · ".join(x for x in [f"PBR {f['pbr']:.1f}" if f["pbr"] else "", f"PER {f['per']:.0f}" if f["per"] else ""] if x)
         pack(6, [m1, m2, m3, m4, m_guide],
-             [cheap or "–",
-              f"주식 수 2년 {pct(f['sh2'])}",
-              f"{pct(f['roe'], False)}" if f["roe"] is not None else "–",
-              f"내년 EPS {pct(f['g_eps'])}",
-              t_guide], st)
+             [cheap_t or "–", f"주식 수 2년 {pct(f['sh2'])}", f"{pct(f['roe'], False)}" if f["roe"] is not None else "–",
+              f"내년 EPS {pct(f['g_eps'])}", t_guide], st)
     return out
 
 
 # ───────────────────────── 실행 ─────────────────────────
 MIN_CAP = {"us": 2.0, "jp": 0.5, "hk": 1.0}
+# 자료(맨 처음 받은 6패턴 정리)에 실린 회사 + 패턴별 사례 — 언제나 따라간다
+with open(os.path.join(HERE, "seeds.json"), encoding="utf-8") as fp:
+    SEEDS = {int(p): v for p, v in json.load(fp).items()}
+SEED_P = {}
+for p, lst in SEEDS.items():
+    for k, nm, gr in lst:
+        SEED_P.setdefault(k, set()).add(p)
 keys = sorted(set(PX) & (set(FIN_US) | set(FIN_SA) | set(FIN_EM)))
 print("후보", len(keys))
 F_ALL, HITS = {}, {p["id"]: [] for p in PATTERNS}
 for k in keys:
     f = facts(k)
-    if not f or f["cap"] < MIN_CAP.get(f["mkt"], 1):
+    if not f or (f["cap"] < MIN_CAP.get(f["mkt"], 1) and k not in SEED_P):
         continue
     F_ALL[k] = f
 
 # 같은 회사 다른 주식(GOOG·GOOGL, HEI·HEI.A) — 하나만 남긴다
 _seen = {}
-for k in sorted(F_ALL, key=lambda k: (-F_ALL[k]["cap"], len(k), k)):
+for k in sorted(F_ALL, key=lambda k: (k not in SEED_P, -F_ALL[k]["cap"], len(k), k)):
     nm = (F_ALL[k]["mkt"], tuple(round(p["rev"] or 0) for p in F_ALL[k]["pts"][-4:]))
     if nm in _seen:
         del F_ALL[k]
@@ -594,8 +597,10 @@ for mkt in ("us", "jp", "hk"):
         F_ALL[k]["rs"] = int(1 + 98 * i / max(1, len(sc) - 1))
 
 for k, f in F_ALL.items():
-    for pid, r in screen(f).items():
-        if r["g"] in ("A", "B"):
+    for pid, r in screen(f, SEED_P.get(k, ())).items():
+        seed = pid in SEED_P.get(k, ())
+        if seed or r["sc"] >= 8:                           # 자료 종목은 늘, 새 후보는 별 4개(10점 중 8점) 이상
+            r["seed"] = seed
             HITS[pid].append((k, r))
 
 
@@ -612,90 +617,72 @@ def spot(f):
     return "보통"
 
 
-# ───────────────────────── 별점 (회원님 기준) ─────────────────────────
-# 좋은 회사·센 회사를 넓게 찾는다. 별 하나씩:
-#   ★ 성장 15%+   최근 분기 매출 YoY 15% 이상
-#   ★ 꾸준        최근 4분기 모두 15% 이상
-#   ★ 가속·턴어라운드  앞 3분기 평균보다 +5%p 빨라짐(10% 이상) 또는 역성장·적자에서 돌아섬
-#   ★ 마진        영업이익률 전년비 개선, 적어도 유지(−1%p 안)
-#   ★ 주가 강함    RS 70 이상
-STARS = ["성장 15%+", "꾸준", "가속·턴어라운드", "마진", "주가 강함"]
-STAGE_KO = {"초입": "초기", "한창": "중기", "후반": "후기", "꺾임": "둔화"}
-
-
-def star(f):
-    yo, om, od = f["yo"], f["om"], f["od"]
-    cy = yo[-1]
-    commodity = f["sect"] in COMMODITY and not ai_tag(f["k"])
-    if f["stale"] or cy is None or f["sect"] in FIN_SECT or commodity or f["pts"][-1]["rev"] <= 0:
-        return None
-    c4 = clean(last(yo, 4))
-    b4 = clean(yo[-8:-4])                                  # 그 앞 4분기(1년 전)
-    prev3 = clean(yo[-4:-1])
-    s1 = cy >= 15
-    # 꾸준: 최근 4분기 평균 15% 이상, 한 분기도 10% 밑으로 안 빠짐(14%짜리 한 분기에 떨어지지 않게)
-    s2 = len(c4) == 4 and statistics.mean(c4) >= 15 and min(c4) >= 10
-    # 가속: 낮았다가 다시 빨라짐 — 최근 1년 평균이 그 앞 1년 평균보다 +5%p, 또는 최근 분기가 앞 3분기보다 +5%p
-    yr_acc = len(c4) >= 3 and len(b4) >= 3 and statistics.mean(c4) >= 10 and statistics.mean(c4) - statistics.mean(b4) >= 5
-    q_acc = cy >= 10 and len(prev3) >= 2 and cy - statistics.mean(prev3) >= 5
-    accel = yr_acc or q_acc
-    past = clean(yo[-8:-2])
-    old_om = clean(om[-8:-3])
-    # 턴어라운드: 뚜렷한 역성장(−3% 밑) 또는 영업적자에서 돌아섬
-    turn = cy >= 5 and (om[-1] or -1) > 0 and ((past and min(past) <= -3) or (old_om and min(old_om) < 0))
-    s3 = accel or turn
-    s4 = od[-1] is not None and od[-1] >= -1
-    s5 = (f.get("rs") or 0) >= 70
-    flags = [s1, s2, s3, s4, s5]
-    if not (s1 or s3) or sum(flags) < 3:                   # 성장이 있어야 하고, 별 셋 이상
-        return None
-    tr = []
-    if s2: tr.append("꾸준")
-    elif s1: tr.append("15%+")
-    if accel: tr.append("가속")
-    if turn: tr.append("턴어라운드")
-    if s4: tr.append("마진 개선" if (od[-1] or 0) >= 1 else "마진 유지")
-    if s5: tr.append("주가 강함")
-    a4 = clean(last(yo, 4))
-    notes = [pct(cy),
-             " / ".join(pct(v) for v in last(yo, 4)),
-             ("가속 " + (f"1년 평균 {pct(statistics.mean(b4))} → {pct(statistics.mean(c4))}" if yr_acc else pp(cy - statistics.mean(prev3))) if accel else "") + (" · " if accel and turn else "") + ("턴어라운드" if turn else "") or "–",
-             f"{pct(om[-1], False)} ({pp(od[-1])})" if om[-1] is not None else "–",
-             f"RS {f.get('rs')}"]
-    return dict(s=sum(flags), f="".join("1" if x else "0" for x in flags), tr=tr, t=notes,
-                st=STAGE_KO.get(stage_growth(yo), ""))
-
-
-# 등급 기록 (신규 진입)
 HIST_P = os.path.join(HERE, "data", "history.json")
 try:
     with open(HIST_P, encoding="utf-8") as fp:
         HIST = json.load(fp)
 except (OSError, ValueError):
     HIST = {}
-STAR = {}
-for k, f in F_ALL.items():
-    r = star(f)
-    if r:
-        STAR[k] = r
-# 친구 6패턴은 '유형' 꼬리표로만(느슨하게: 10점 중 6점 이상)
-PTAG = {}
+
+# ───────────────────────── 특징 꼬리표 (회원님 기준) ─────────────────────────
+# 성장 15%+ / 꾸준(4분기 평균 15%+, 최저 10%+) / 가속(1년 평균 +5%p, 또는 최근 분기 +5%p) /
+# 턴어라운드(−3% 밑 역성장·적자에서 돌아섬) / 마진 개선·유지 / 주가 강함(RS 70+)
+STAGE_KO = {"초입": "초기", "한창": "중기", "후반": "후기", "꺾임": "둔화"}
+
+
+def traits(f):
+    yo, om, od = f["yo"], f["om"], f["od"]
+    cy = yo[-1]
+    tr = []
+    if cy is None:
+        return tr
+    c4, b4, prev3 = clean(last(yo, 4)), clean(yo[-8:-4]), clean(yo[-4:-1])
+    if len(c4) == 4 and statistics.mean(c4) >= 15 and min(c4) >= 10:
+        tr.append("꾸준")
+    elif cy >= 15:
+        tr.append("15%+")
+    yr_acc = len(c4) >= 3 and len(b4) >= 3 and statistics.mean(c4) >= 10 and statistics.mean(c4) - statistics.mean(b4) >= 5
+    q_acc = cy >= 10 and len(prev3) >= 2 and cy - statistics.mean(prev3) >= 5
+    if yr_acc or q_acc:
+        tr.append("가속")
+    past, old_om = clean(yo[-8:-2]), clean(om[-8:-3])
+    if cy >= 5 and (om[-1] or -1) > 0 and ((past and min(past) <= -3) or (old_om and min(old_om) < 0)):
+        tr.append("턴어라운드")
+    if od[-1] is not None and od[-1] >= -1:
+        tr.append("마진 개선" if od[-1] >= 1 else "마진 유지")
+    if (f.get("rs") or 0) >= 70:
+        tr.append("주가 강함")
+    return tr
+
+
+STAR_OF = lambda sc: int(round(sc / 2 + 1e-9))           # 10점 → 별 5개(● 한 개 = 별 하나, ◐ 두 개 = 별 하나)
+LIST = {}
 for pid, lst in HITS.items():
+    lst = sorted(lst, key=lambda x: (-x[1]["sc"], -(F_ALL[x[0]].get("rs") or 0)))
+    keep, cnt = [], {}
+    for k, r in lst:                                       # 새 후보는 패턴·시장마다 30개까지(자료 종목은 다)
+        m = k.split(":")[0]
+        if r.get("seed") or cnt.get(m, 0) < 30:
+            keep.append((k, r))
+            if not r.get("seed"):
+                cnt[m] = cnt.get(m, 0) + 1
+    LIST[pid] = keep
+KEYS = sorted({k for lst in LIST.values() for k, _ in lst})
+snap = {}
+for pid, lst in LIST.items():
     for k, r in lst:
-        if k in STAR:
-            PTAG.setdefault(k, []).append(pid)
-snap = {k: str(r["s"]) for k, r in STAR.items()}
+        cur = snap.get(k, "000000")
+        snap[k] = cur[:pid - 1] + str(STAR_OF(r["sc"])) + cur[pid:]
 older = sorted(d for d in HIST if d <= (TODAY - timedelta(days=6)).isoformat())
 prev = HIST.get(older[-1]) if older else None
 prev_day = older[-1] if older else None
-if prev and any(len(v) == 6 for v in prev.values()):     # 예전(등급) 기록은 비교하지 않는다
+if prev and not all(len(v) == 6 and v.isdigit() for v in prev.values()):   # 예전 형식 기록은 비교하지 않는다
     prev, prev_day = None, None
 HIST[TODAY.isoformat()] = snap
 HIST = {d: HIST[d] for d in sorted(HIST)[-120:]}
 os.makedirs(os.path.dirname(HIST_P), exist_ok=True)
 with open(HIST_P, "w", encoding="utf-8") as fp:
     json.dump(HIST, fp, ensure_ascii=False, separators=(",", ":"))
-LIST = {"all": sorted(STAR, key=lambda k: (-STAR[k]["s"], -(F_ALL[k].get("rs") or 0)))}
 
 
 def r1(v, nd=1):
@@ -768,7 +755,7 @@ def fy_table(k, f):
 
 STOCKS = {}
 if True:
-    for k in LIST["all"]:
+    for k in KEYS:
         f = F_ALL[k]
         pts = f["pts"]
         # 어닝사무라이 실적 차트와 같은 모양: 1Q18 부터 최대 36분기(전년비 계산용으로 앞 4개 더)
@@ -784,14 +771,17 @@ if True:
             rs=f.get("rs"), spot=spot(f), ai=ai_tag(k), per=r1(f["per"]), pbr=r1(f["pbr"], 2), nx=NEXT.get(k, "")[:10] if NEXT.get(k, "9999") != "9999" else "",
             fp=fp, fq=freq, src=src, fy=fy_table(k, f),
             w=[w[0], [round(x, 2) for x in w[1]]] if w else None,
-            pv=int((prev or {}).get(k, "0")) if prev is not None else None,
-            s=STAR[k]["s"], sf=STAR[k]["f"], tr=STAR[k]["tr"], t=STAR[k]["t"], st=STAR[k]["st"], pt=PTAG.get(k, []))
+            pv=(prev or {}).get(k, "000000") if prev is not None else None,
+            tr=traits(f), sd=sorted(SEED_P.get(k, ())))
 
 UNIV = {m: sum(1 for f in F_ALL.values() if f["mkt"] == m) for m in ("us", "jp", "hk")}
 asof = max((f["px"][0] for f in F_ALL.values()), default=TODAY.isoformat())
 
-DATA = dict(asof=asof, today=TODAY.isoformat(), prev=prev_day, univ=UNIV, stars=STARS,
-            patterns=[dict(id=p["id"], short=p["short"]) for p in PATTERNS], order=LIST["all"], stocks=STOCKS)
+HITS_OUT = {pid: [dict(k=k, s=STAR_OF(r["sc"]), m="".join(r["m"]), t=r["t"], st=STAGE_KO.get(r["st"], r["st"]), sd=1 if r.get("seed") else 0)
+                  for k, r in lst] for pid, lst in LIST.items()}
+DATA = dict(asof=asof, today=TODAY.isoformat(), prev=prev_day, univ=UNIV,
+            patterns=[dict(id=p["id"], short=p["short"], name=p["name"], checks=p["checks"]) for p in PATTERNS],
+            hits=HITS_OUT, stocks=STOCKS)
 with open(os.path.join(HERE, "template.html"), encoding="utf-8") as fp:
     tpl = fp.read()
 blob = json.dumps(DATA, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
@@ -800,5 +790,6 @@ with open(os.path.join(HERE, "index.html"), "w", encoding="utf-8") as fp:
     fp.write(html)
 from collections import Counter
 print("대상", UNIV, "· 화면 종목", len(STOCKS), "· index.html", len(html) // 1024, "KB")
-for m in ("us", "jp", "hk"):
-    print(" ", m, dict(sorted(Counter(STAR[k]["s"] for k in STAR if k.startswith(m)).items(), reverse=True)))
+for p in PATTERNS:
+    lst = HITS_OUT[p["id"]]
+    print(f"  {p['id']} {p['short']:<6} 자료 {sum(x['sd'] for x in lst):>3} · 새 후보 {sum(1 - x['sd'] for x in lst):>3} · 별", dict(sorted(Counter(x['s'] for x in lst).items(), reverse=True)))
