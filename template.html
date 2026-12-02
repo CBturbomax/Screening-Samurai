@@ -219,6 +219,22 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
 .heat .pn b.stars{font-size:22px}
 .tools .chips{flex-wrap:wrap}
 @media (max-width:600px){.t td.trs{white-space:normal;line-height:1.9}.t .trs .tr{font-size:10px;padding:0 4px;margin-right:2px}.stars{font-size:12px;letter-spacing:0}.heat .pn b.stars{font-size:13px}.trs{white-space:normal}}
+.finwrap{padding-top:4px}
+.finhead{font-size:18px;font-weight:700;margin-bottom:8px}
+.finhead .warn{color:var(--org);font-weight:400;font-size:16px;margin-left:10px}
+.finhead.sub{margin-top:14px}
+.finhead .dim{font-weight:400;font-size:16px;color:var(--mut);margin-left:8px}
+.finhead .now{margin-left:10px;font-size:15px;font-weight:700;color:var(--blue);border:1px solid #2b4a63;background:#12212c;padding:1px 9px}
+.finbox{overflow-x:auto;overflow-y:hidden;margin-bottom:6px}
+.chart .finsvg{height:auto;display:block;min-width:880px;margin:0}
+.finsvg .fb{fill:#5B9BD5}.finsvg .fl{fill:none;stroke-width:2.2}.finsvg .fl.opm{stroke:#ED7D31}.finsvg .fl.yoy{stroke:#5B9BD5}
+.finsvg .dot{stroke:#0f1419;stroke-width:1.2}.finsvg .dot.opm{fill:#ED7D31}.finsvg .dot.yoy{fill:#5B9BD5}
+.finsvg .fz{stroke:#28323c}.finsvg .fzero{stroke:#4a5661}.finsvg .fx{fill:var(--mut);font-size:12px}.finsvg .fx.opm{fill:#c98a4e}.finsvg .fx.now{fill:#fff;font-weight:800}
+.finsvg .vn{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;stroke:#161d25;stroke-width:3.5px;stroke-linejoin:round;paint-order:stroke fill}
+.finsvg .vn.rev{fill:#dce9f5}.finsvg .vn.opm{fill:#ED7D31}.finsvg .vn.yoy{fill:#8fc0ea}
+.finlegend{display:flex;gap:14px;flex-wrap:wrap;font-size:15px;color:var(--mut);margin-top:6px;align-items:center}
+.finlegend .lg::before{content:'■';margin-right:4px}.finlegend .rev::before{color:#5B9BD5}.finlegend .opm::before{color:#ED7D31}.finlegend .yoy::before{color:#5B9BD5}
+.finlegend .src{margin-left:auto;font-size:14px}
 </style>
 </head>
 <body>
@@ -370,9 +386,6 @@ function openRow(k){if(D.stocks[k].s<st.smin){st.smin=D.stocks[k].s;chips();draw
  const tr=document.querySelector(`tr.r[data-k="${CSS.escape(k)}"]`);if(tr)tr.scrollIntoView({behavior:'smooth',block:'start'})}
 
 /* ── 상세 ── */
-const CURKO={USD:'달러',JPY:'엔',CNY:'위안',HKD:'홍콩달러',EUR:'유로',TWD:'대만달러',KRW:'원',GBP:'파운드'};
-function unitOf(S){const mx=Math.max(...S.q.map(q=>Math.abs(q.r||0)));const c=CURKO[S.cur]||S.cur||'(현지 통화)';
- return mx>=1e13?[1e12,'조'+c]:mx>=1e9?[1e8,'억'+c]:[1e6,'백만'+c]}
 function detail(k){
  const S=D.stocks[k],code=k.split(':')[1];
  const pt=(S.pt||[]).map(p=>`<span class="pb">${NUM[p]} ${esc(D.patterns[p-1].short)}</span>`).join('');
@@ -391,33 +404,68 @@ function drawDetail(k){
  const fin=$('#finc');if(!fin)return;const S=D.stocks[k];
  const db=fin.closest('.dbox');db.style.width=$('.tw').clientWidth+'px';
  const px=$('#pxc');px.innerHTML=`<div class="chart-title">주가 2년<small>주봉 종가${S.pc?' · '+S.pc:''}</small></div>${priceSvg(S,Math.max(260,px.clientWidth-36))}`;
- const [u,un]=unitOf(S);const per=S.q.length;
- const W=Math.max(fin.clientWidth-36,per*(innerWidth<=600?50:36));
- fin.innerHTML=`<div class="chart-title">분기 매출 · 영업이익률<small>단위: ${un} · 최근 ${per}분기 · 실제 달력 분기</small></div>
- <div class="scr">${revSvg(S,u,W)}</div><div class="legend"><span><i style="background:#5B9BD5;border-radius:0"></i>매출(왼쪽)</span><span><i style="background:#fff"></i>영업이익률(오른쪽)</span></div>
- <div class="chart-title" style="margin-top:14px">매출 YoY<small>전년 같은 분기 대비 · −20%~+80% 밖은 끝에 붙임</small></div>
- <div class="scr">${yoySvg(S,W)}</div><div class="src">자료: 어닝사무라이(SEC·TDnet·stockanalysis)</div>`;
- fin.querySelectorAll('.scr').forEach(x=>x.scrollLeft=x.scrollWidth);
+ fin.innerHTML=finChart({points:S.fp,freq:S.fq,cur:S.cur,src:S.src});
+ fin.querySelectorAll('.finbox').forEach(x=>x.scrollLeft=x.scrollWidth);
 }
-function xl(lb,X,H,B){return lb.map((t,i)=>`${i&&/^1Q/.test(t)?`<line x1="${X(i)-X(1)/2+X(0)/2}" x2="${X(i)-X(1)/2+X(0)/2}" y1="${H-B+4}" y2="${H-2}" stroke="rgba(255,255,255,.22)"/>`:''}<text x="${X(i)}" y="${H-B+20}" fill="${i===lb.length-1?'#FFCB05':'#9aa7b4'}" font-size="13" text-anchor="middle">${t}</text>`).join('')}
-function revSvg(S,u,W){const q=S.q,n=q.length,H=360,L=50,R=48,T=30,B=34,step=(W-L-R)/n,X=i=>L+step*i+step/2;
- const rv=q.map(x=>x.r==null?null:x.r/u),mx=Math.max(...rv.filter(v=>v!=null),1)*1.08,Y=v=>H-B-(H-B-T)*Math.max(0,v)/mx;
- const om=S.om,ov=om.filter(v=>v!=null&&v>=-100&&v<=100);let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" class="fs">`;
- [0,.5,1].forEach(f=>{const v=mx/1.08*f;s+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2a3540"/><text x="${L-6}" y="${Y(v)+4}" fill="#9aa7b4" font-size="12" text-anchor="end">${f1(v)}</text>`});
- rv.forEach((v,i)=>{if(v==null)return;const c=i===n-1?'#FFCB05':'#5B9BD5';s+=`<rect class="hv" data-i="${i}" data-c="${c}" x="${X(i)-step*.34}" y="${Y(v)}" width="${step*.68}" height="${Math.max(1,Y(0)-Y(v))}" fill="${c}"/>`});
- let O=null;if(ov.length>=2){const a=Math.min(...ov),b=Math.max(...ov),sp_=(b-a)||4,lo=a-sp_*.25,hi=b+sp_*1.6;O=v=>H-B-(H-B-T)*(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo);
-  let d='';om.forEach((v,i)=>{if(v!=null)d+=(d?'L':'M')+X(i).toFixed(1)+' '+O(v).toFixed(1)});s+=`<path d="${d}" fill="none" stroke="#fff" stroke-width="2"/>`;
-  om.forEach((v,i)=>{if(v==null)return;s+=`<circle class="hv" data-i="${i}" data-c="#fff" cx="${X(i)}" cy="${O(v)}" r="3.6" fill="#fff"/><text x="${X(i)}" y="${O(v)+(i%2?19:-9)}" fill="#fff" font-size="12" font-weight="800" text-anchor="middle" paint-order="stroke" stroke="#161d25" stroke-width="3">${f1(v)}%</text>`});
-  [lo,(lo+hi)/2,hi].forEach(v=>s+=`<text x="${W-R+6}" y="${O(v)+4}" fill="#9aa7b4" font-size="12">${f1(v)}%</text>`)}
- rv.forEach((v,i)=>{if(v==null)return;let y=Y(v)-6;if(O&&om[i]!=null&&Math.abs(O(om[i])-Y(v))<20)y=Y(v)-22;s+=`<text x="${X(i)}" y="${y}" fill="#fff" font-size="12" font-weight="800" text-anchor="middle" paint-order="stroke" stroke="#161d25" stroke-width="3">${f1(v)}</text>`});
- return s+xl(q.map(x=>x.l),X,H,B)+`<rect class="hit" x="0" y="0" width="${W}" height="${H}" fill="transparent" data-n="${n}" data-l="${L}" data-bw="${step}"/></svg>`}
-function yoySvg(S,W){const v=S.y,n=v.length,H=260,L=50,R=48,T=24,B=34,step=(W-L-R)/n,X=i=>L+step*i+step/2,lo=-20,hi=80,Y=x=>H-B-(H-B-T)*(Math.max(lo,Math.min(hi,x))-lo)/(hi-lo);
- let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" class="fs">`;
- [-20,0,20,40,60,80].forEach(g=>s+=`<line x1="${L}" x2="${W-R}" y1="${Y(g)}" y2="${Y(g)}" stroke="${g?'#2a3540':'#4a5764'}" ${g?'':'stroke-dasharray="4 4"'}/><text x="${L-6}" y="${Y(g)+4}" fill="#9aa7b4" font-size="12" text-anchor="end">${g}%</text>`);
- let d='';v.forEach((x,i)=>{if(x!=null)d+=(d?'L':'M')+X(i).toFixed(1)+' '+Y(x).toFixed(1)});s+=`<path d="${d}" fill="none" stroke="#5B9BD5" stroke-width="2.4"/>`;
- v.forEach((x,i)=>{if(x==null)return;const c=i===n-1?'#FFCB05':'#5B9BD5',out=x>hi?'▲':x<lo?'▼':'';
-  s+=`<circle class="hv" data-i="${i}" data-c="${c}" cx="${X(i)}" cy="${Y(x)}" r="${i===n-1?5:3.8}" fill="${c}"/><text x="${X(i)}" y="${Y(x)+(x<0&&x>=lo?19:-9)}" fill="#fff" font-size="12" font-weight="800" text-anchor="middle" paint-order="stroke" stroke="#161d25" stroke-width="3">${out}${f1(x)}%</text>`});
- return s+xl(S.q.map(x=>x.l),X,H,B)+`<rect class="hit" x="0" y="0" width="${W}" height="${H}" fill="transparent" data-n="${n}" data-l="${L}" data-bw="${step}"/></svg>`}
+/* ── 어닝사무라이 실적 차트 그대로(build.py finChart) + 마우스 올리면 같은 분기 노랗게 ── */
+function labFrom18(l){const m=/^\d[QH](\d\d)$/.exec(l||'');return m?+m[1]>=18:true}
+const SCALES=[[1e12,'tril'],[1e9,'bil'],[1e6,'mil'],[1e3,'k'],[1,'']];
+const fmtN=v=>{const a=Math.abs(v);return a===0?'0':a>=10?Math.round(v).toLocaleString():a>=1?v.toFixed(1):v.toFixed(2)};
+function niceMax(v){const p=Math.pow(10,Math.floor(Math.log10(v||1)));for(const m of [1,1.2,1.5,2,2.5,3,4,5,6,8])if(p*m>=v)return p*m;return p*10}
+const pcN=v=>(v*100).toFixed(0)+'%';
+function yoyRange(vals,recent){const r=(recent&&recent.length?recent:vals);let lo=Math.max(-0.2,Math.min(0,...vals)),hi=Math.max(0.05,...r.filter(v=>v>-0.2));
+ const stp=(hi-lo)>0.8?0.2:(hi-lo)>0.3?0.1:0.05;lo=lo<0?Math.max(-0.2,Math.floor(lo/stp)*stp):0;hi=Math.ceil(hi/stp+0.25)*stp;return [lo,hi]}
+function yoyMap(vals,recent){const [lo,hi]=yoyRange(vals,recent);const vmax=Math.max(hi,...vals),vmin=Math.min(lo,...vals);
+ const top=vmax>hi?0.2:0,bot=vmin<lo?0.15:0,core=1-top-bot;
+ const pos=v=>v>hi?bot+core+top*(v-hi)/(vmax-hi):v<lo?bot*(v-vmin)/(lo-vmin):bot+core*(v-lo)/(hi-lo);
+ const ticks=[lo,0,hi].filter((v,k)=>k===1||v!==0);if(top)ticks.push(vmax);if(bot)ticks.unshift(vmin);
+ return {lo,hi,pos,ticks,breaks:[top?hi:null,bot?lo:null].filter(v=>v!=null)}}
+const SRC_KO={sec:'SEC 공식 재무제표',sa:'stockanalysis.com',em:'이스트머니'};
+function finChart(f){
+ const all=f.points,back=f.freq==='H'?2:4;
+ const yoyAll=all.map((p,i)=>{const prev=all[i-back];return (prev&&prev[1]>0&&p[1]!=null)?p[1]/prev[1]-1:null});
+ const N=36;let keep=all.map((p,i)=>i).filter(i=>labFrom18(all[i][0])).slice(-N);
+ const pts=keep.map(i=>all[i]),yoy=keep.map(i=>yoyAll[i]);const latest=pts.length?pts[pts.length-1][0]:'';
+ const rmaxRaw=Math.max(...pts.map(p=>p[1]||0),1);const hitU=SCALES.find(([d])=>rmaxRaw/d>=10)||SCALES[SCALES.length-1];
+ const U={div:hitU[0],ko:(hitU[1]?hitU[1]+' ':'')+(f.cur||'USD')};const sc=v=>v/U.div;const n=pts.length;
+ const W=Math.max(880,n*30),L=58,R=52,step=(W-L-R)/n,rot=step<40,B=rot?58:44,cx=i=>L+step*i+step/2;
+ const xlab=H=>pts.map((p,i)=>{const y0=H-B;const sep=(i>0&&/^1[QH]/.test(p[0]))?`<line x1="${(cx(i)-step/2).toFixed(1)}" y1="${y0+3}" x2="${(cx(i)-step/2).toFixed(1)}" y2="${H-2}" style="stroke:rgba(255,255,255,.22);stroke-width:1"/>`:'';
+  const t=rot?`<text class="fx${i===n-1?' now':''}" transform="translate(${(cx(i)+4).toFixed(1)},${y0+8}) rotate(-90)" text-anchor="end" style="font-size:13px">${p[0]}</text>`
+   :`<text class="fx${i===n-1?' now':''}" x="${cx(i).toFixed(1)}" y="${y0+20}" text-anchor="middle" style="font-size:13px">${p[0]}</text>`;return sep+t}).join('');
+ const wide=txt=>String(txt).length*13*0.6>step*0.96;
+ const H1=420,T1=46,BASE1=H1-B,rmax=niceMax(sc(rmaxRaw)),ry=v=>BASE1-(BASE1-T1)*v/rmax;
+ const opm=pts.map((p,i)=>(p[2]!=null&&p[1])?[i,p[2]/p[1]]:null).filter(Boolean);let oy=null;
+ if(opm.length>=2){const al=opm.map(o=>o[1]),inr=al.filter(v=>v>=-1&&v<=1),vs=inr.length>=2?inr:al;const mn=Math.min(...vs),mx=Math.max(...vs),span=(mx-mn)||0.04;
+  const lo=mn-span*0.25,hi=mx+span*1.15;oy=v=>BASE1-(BASE1-T1)*(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo);oy.lo=lo;oy.hi=hi}
+ const opmAt={};if(oy)opm.forEach(o=>{opmAt[o[0]]=oy(o[1])});
+ let bars='';pts.forEach((p,i)=>{if(p[1]==null)return;const v=sc(p[1]),h=Math.max(BASE1-ry(Math.max(0,v)),1),x=cx(i)-step*0.34;const oyy=opmAt[i];
+  let ty=(oyy!=null&&Math.abs(oyy-ry(v))<22)?ry(v)-19:ry(v)-6;if(wide(fmtN(v))&&i%2)ty-=15;
+  bars+=`<rect class="fb hv" data-i="${i}" x="${x.toFixed(1)}" y="${ry(Math.max(0,v)).toFixed(1)}" width="${(step*0.68).toFixed(1)}" height="${h.toFixed(1)}"/><text class="vn rev" x="${cx(i).toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="middle" style="font-size:13px;font-weight:700">${fmtN(v)}</text>`});
+ const rAxis=[0,rmax/2,rmax].map(v=>`<line class="fz" x1="${L}" y1="${ry(v).toFixed(1)}" x2="${W-R}" y2="${ry(v).toFixed(1)}"/><text class="fx" x="${L-8}" y="${(ry(v)+5).toFixed(1)}" text-anchor="end" style="font-size:13px">${fmtN(v)}</text>`).join('');
+ let opmSvg='',opmAxis='';if(oy){const lo=oy.lo,hi=oy.hi;
+  opmSvg=`<path class="fl opm" d="${opm.map((o,j)=>(j?'L':'M')+cx(o[0]).toFixed(1)+','+oy(o[1]).toFixed(1)).join(' ')}"/>`+opm.map(o=>`<circle class="dot opm hv" data-i="${o[0]}" cx="${cx(o[0]).toFixed(1)}" cy="${oy(o[1]).toFixed(1)}" r="3.5"/><text class="vn opm" x="${cx(o[0]).toFixed(1)}" y="${(oy(o[1])+(o[0]%2?19:-10)).toFixed(1)}" text-anchor="middle" style="font-size:13px;font-weight:800">${pcN(o[1])}</text>`).join('');
+  opmAxis=[lo,(lo+hi)/2,hi].map(v=>`<text class="fx opm" x="${W-R+8}" y="${(oy(v)+5).toFixed(1)}" style="font-size:13px">${pcN(v)}</text>`).join('')}
+ const have=yoy.map((v,i)=>v==null?null:[i,v]).filter(Boolean);let yoySvg='';
+ if(have.length>=2){const H2=300,T2=36,BASE2=H2-B,vs=have.map(o=>o[1]),M=yoyMap(vs,vs.slice(-12)),lo=M.lo,hi=Infinity,gy=v=>BASE2-(BASE2-T2)*M.pos(v);
+  const axis=M.breaks.map(v=>`<line x1="${L}" y1="${gy(v).toFixed(1)}" x2="${W-R}" y2="${gy(v).toFixed(1)}" style="stroke:rgba(255,255,255,.35);stroke-dasharray:4 4"/>`).join('')+M.ticks.map(v=>`<line class="${v===0?'fzero':'fz'}" x1="${L}" y1="${gy(v).toFixed(1)}" x2="${W-R}" y2="${gy(v).toFixed(1)}"/><text class="fx" x="${L-8}" y="${(gy(v)+5).toFixed(1)}" text-anchor="end" style="font-size:13px">${pcN(v)}</text>`).join('');
+  yoySvg=`<div class="finhead sub">매출 성장률 <span class="dim">(YoY)</span></div><div class="finbox"><svg viewBox="0 0 ${W} ${H2}" class="finsvg" data-l="${L}" data-step="${step}" data-n="${n}">${axis}<path class="fl yoy" d="${have.map((o,j)=>(j?'L':'M')+cx(o[0]).toFixed(1)+','+gy(o[1]).toFixed(1)).join(' ')}" style="stroke-width:2.6"/>`+
+   have.map(o=>`<circle class="dot yoy hv" data-i="${o[0]}" cx="${cx(o[0]).toFixed(1)}" cy="${gy(o[1]).toFixed(1)}" r="3.8"/><text class="vn yoy" x="${cx(o[0]).toFixed(1)}" y="${(gy(o[1])+((o[1]<0&&o[1]>=lo)||o[1]>hi?19:-10)).toFixed(1)}" text-anchor="middle" style="font-size:13px;font-weight:800${o[1]<0?';fill:#5fb3ff':''}">${pcN(o[1])}</text>`).join('')+xlab(H2)+`</svg></div>`}
+ const per=f.freq==='H'?'반기':'분기';const notes=[];if(f.freq==='H')notes.push('이 회사는 반기로만 공시합니다');
+ FIN={pts,yoy,U};
+ return `<div class="finwrap"><div class="finhead">${per} 매출 · 영업이익률<span class="dim">(단위: ${esc(U.ko)})</span>${latest?`<span class="now">최신 ${esc(latest)}</span>`:''}${notes.length?`<span class="warn">${notes.join(' · ')}</span>`:''}</div>
+ <div class="finbox"><svg viewBox="0 0 ${W} ${H1}" class="finsvg" data-l="${L}" data-step="${step}" data-n="${n}">${rAxis}${bars}${opmSvg}${opmAxis}${xlab(H1)}</svg></div>
+ <div class="finlegend"><span class="lg rev">매출 (왼쪽)</span><span class="lg opm">영업이익률 (오른쪽)</span></div>${yoySvg}
+ <div class="finlegend"><span class="lg yoy">매출 성장률 (YoY)</span><span class="src">출처 ${SRC_KO[f.src]||'회사 공시'}</span></div></div>`;
+}
+let FIN=null;
+document.addEventListener('mousemove',e=>{const box=$('#finc');if(!box||!FIN)return;const sv=e.target.closest('#finc svg.finsvg');
+ box.querySelectorAll('.hv.hl').forEach(x=>{x.classList.remove('hl');x.style.fill=''});
+ if(!sv){if(e.target.closest('#finc'))hideTip();return}
+ const r=sv.getBoundingClientRect(),vb=sv.viewBox.baseVal,xv=(e.clientX-r.left)*vb.width/r.width;
+ const i=Math.floor((xv-+sv.dataset.l)/+sv.dataset.step);if(i<0||i>=+sv.dataset.n){hideTip();return}
+ box.querySelectorAll(`.hv[data-i="${i}"]`).forEach(x=>{x.classList.add('hl');x.style.fill='#FFCB05'});
+ const p=FIN.pts[i],y=FIN.yoy[i];
+ showTip(e,`<b>${p[0]}</b> (${p[3]||''} 끝)<br>매출 ${p[1]==null?'–':fmtN(p[1]/FIN.U.div)+' '+esc(FIN.U.ko)}<br>영업이익률 ${p[2]!=null&&p[1]?pcN(p[2]/p[1]):'–'} · YoY ${y==null?'–':pcN(y)}`)});
 function priceSvg(S,W){if(!S.w)return '<div class="empty">주가 차트 없음</div>';
  const v=S.w[1],n=v.length,H=Math.round(Math.min(300,W*.62)),L=8,R=50,T=18,B=24,mn=Math.min(...v),mx=Math.max(...v),X=i=>L+i/(n-1)*(W-L-R),Y=x=>T+(mx-x)/(mx-mn||1)*(H-T-B);
  let d='';v.forEach((x,i)=>d+=(i?'L':'M')+X(i).toFixed(1)+' '+Y(x).toFixed(1));
@@ -426,15 +474,6 @@ function priceSvg(S,W){if(!S.w)return '<div class="empty">주가 차트 없음</
  s+=`<circle cx="${X(n-1)}" cy="${Y(v[n-1])}" r="5" fill="#FFCB05"/><text x="${X(n-1)+8}" y="${Y(v[n-1])+4}" fill="#FFCB05" font-size="13" font-weight="800">${f1(v[n-1])}</text>`;
  for(let i=0;i<n;i+=26){const dt=new Date(s0.getTime()+i*7*864e5);s+=`<text x="${X(i)}" y="${H-6}" fill="#9aa7b4" font-size="12" text-anchor="${i?'middle':'start'}">${String(dt.getFullYear()).slice(2)}.${String(dt.getMonth()+1).padStart(2,'0')}</text>`}
  return s+'</svg>'}
-// 같은 분기는 매출 막대 · 이익률 점 · YoY 점이 같이 노랗게
-document.addEventListener('mousemove',e=>{const box=$('#finc');if(!box)return;const hit=e.target.closest('#finc .hit');
- box.querySelectorAll('.hv').forEach(x=>x.setAttribute('fill',x.dataset.c));
- if(!hit){if(e.target.closest('#finc'))hideTip();return}
- const r=hit.ownerSVGElement.getBoundingClientRect(),vb=hit.ownerSVGElement.viewBox.baseVal,xv=(e.clientX-r.left)*vb.width/r.width;
- const i=Math.max(0,Math.min(+hit.dataset.n-1,Math.floor((xv-+hit.dataset.l)/+hit.dataset.bw)));
- box.querySelectorAll(`.hv[data-i="${i}"]`).forEach(x=>x.setAttribute('fill','#FFCB05'));
- const S=D.stocks[st.open];if(!S)return;const q=S.q[i],[u,un]=unitOf(S);
- showTip(e,`<b>${q.l}</b> (${q.e} 끝)<br>매출 ${q.r==null?'–':f1(q.r/u)+' '+un}<br>영업이익률 ${S.om[i]==null?'–':f1(S.om[i])+'%'} · YoY ${sp(S.y[i])}`)});
 
 /* ── 04 먼저 볼 것 ── */
 function render4(){

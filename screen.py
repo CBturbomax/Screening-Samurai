@@ -765,15 +765,18 @@ if True:
     for k in LIST["all"]:
         f = F_ALL[k]
         pts = f["pts"]
-        long_idx = list(range(max(0, len(pts) - 20), len(pts)))      # 5년(20분기)
-        q = [dict(l=qlabel(pts[i]["end"]), e=pts[i]["end"], r=pts[i]["rev"], o=pts[i].get("opi")) for i in long_idx]
+        # 어닝사무라이 실적 차트와 같은 모양: 1Q18 부터 최대 36분기(전년비 계산용으로 앞 4개 더)
+        fp = [[qlabel(p["end"]), p["rev"], p.get("opi"), p["end"]] for p in pts[-40:]]
+        gaps = [(date.fromisoformat(pts[i]["end"]) - date.fromisoformat(pts[i - 1]["end"])).days for i in range(max(1, len(pts) - 6), len(pts))]
+        freq = "H" if gaps and statistics.median(gaps) > 150 else "Q"
+        src = "sec" if k in FIN_US and FIN_US[k].get("points") and FIN_US[k]["points"][-1]["end"] == pts[-1]["end"] else ("em" if k in FIN_EM else "sa")
         w = WK.get(k)
         STOCKS[k] = dict(
             n=ko_name(k), d=(DESC.get(k) or "")[:90], m=f["mkt"], sec=f["sect"], cap=round(f["cap"], 1),
             cur=f["cur"], pc=f["fc"].get("curPrice") or "",
             px=[f["px"][0], f["px"][1]] + [r1(v) for v in f["px"][2:8]],
             rs=f.get("rs"), spot=spot(f), ai=ai_tag(k), per=r1(f["per"]), pbr=r1(f["pbr"], 2), nx=NEXT.get(k, "")[:10] if NEXT.get(k, "9999") != "9999" else "",
-            q=q, y=[r1(yoy_of(pts, i)) for i in long_idx], om=[r1(opm(pts[i])) for i in long_idx], fy=fy_table(k, f),
+            fp=fp, fq=freq, src=src, fy=fy_table(k, f),
             w=[w[0], [round(x, 2) for x in w[1]]] if w else None,
             pv=int((prev or {}).get(k, "0")) if prev is not None else None,
             s=STAR[k]["s"], sf=STAR[k]["f"], tr=STAR[k]["tr"], t=STAR[k]["t"], st=STAR[k]["st"], pt=PTAG.get(k, []))
