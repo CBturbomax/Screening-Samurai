@@ -67,7 +67,7 @@ CAPS = load("caps.json", {})
 RATES = CAPS.get("rates", {})
 SECT = dict(CAPS.get("sectors", {}))
 SURP = {"us:" + k: v.get("s", []) for k, v in merged("surprise_us_s*.json", "stocks").items()}
-GUIDE = load("guidance_hist_jp.json", {}) or {}
+GSITE = load("guide_site.json", {}) or {}
 MON = (load("monthly_nums_jp.json", {}) or {}).get("codes", {})
 DESC = merged("desc_ko_ai*.json", "ko")
 NAMES_AI = merged("names_ko_ai*.json", "ko")
@@ -327,16 +327,19 @@ def facts(k):
         sh2 = (sh[-1] / sh[-3] - 1) * 100
 
     # 일본: 회사 통기 예상 상향(최초 대비) / 월차 기존점
+    # 회사 가이던스: 올해(아직 '실제'가 없는 결산기) 안에서 가장 처음 낸 값 → 가장 최근 값.
+    # 영업이익 > EPS > 매출 순으로 있는 것을 쓴다. 한 번밖에 안 냈으면 판단하지 않는다.
     guide = None
-    if mkt == "jp":
-        g = GUIDE.get(k.split(":")[1]) or {}
-        fys = sorted(f for f in g if "실제" not in g[f])
-        if fys:
-            st = g[fys[-1]]
-            latest = next((st[s] for s in ("3Q", "2Q", "1Q") if s in st), None)
-            base = st.get("최초")
-            if latest and base and base[1] and latest[1] and base[1] > 0:
-                guide = (latest[1] / base[1] - 1) * 100
+    g = GSITE.get(k) or {}
+    fys = sorted(x for x in g if not x.startswith("_") and "실제" not in g[x])
+    if fys:
+        stg = g[fys[-1]]
+        seq = [stg[x] for x in ("최초", "1Q", "2Q", "3Q") if x in stg]
+        for idx, nm in ((1, "영업이익 가이던스"), (2, "EPS 가이던스"), (0, "매출 가이던스")):
+            vals = [v[idx] for v in seq if len(v) > idx and v[idx] is not None]
+            if len(vals) >= 2 and vals[0] > 0:
+                guide = ((vals[-1] / vals[0] - 1) * 100, nm)
+                break
     mon = None
     m = (MON.get(k.split(":")[1]) or {}).get("months") if mkt == "jp" else None
     if m:
@@ -359,17 +362,17 @@ def facts(k):
 # ───────────────────────── 여섯 패턴 ─────────────────────────
 PATTERNS = [
     dict(id=1, short="독·과점", name="커지는 시장을 독·과점",
-         checks=["시장 성장", "1등 체력", "새 수요(가속)", "이익 동반", "경쟁 우위 유지"]),
+         checks=["시장 성장", "1등 체력", "매출 가속", "이익률 개선", "마진 유지"], ab=["성장", "1등", "가속", "이익률", "마진"]),
     dict(id=2, short="브랜드·확장", name="수요 폭발 브랜드 + 지역 확장",
-         checks=["꾸준한 성장", "안정성", "가격 전가", "기존점·서프라이즈", "내년 성장"]),
+         checks=["꾸준한 성장", "안정성", "가격 전가", "수요 확인", "내년 성장"], ab=["꾸준", "안정", "가격", "수요", "내년"]),
     dict(id=3, short="구조적 개선", name="트렌드·구조적 개선",
-         checks=["매출 반전", "이익률 개선", "개선 연속", "이익 증가", "예상 상향"]),
+         checks=["매출 반전", "이익률 개선", "개선 연속", "이익 급증", "가이던스 상향"], ab=["반전", "이익률", "연속", "이익", "가이던스"]),
     dict(id=4, short="병목 해소", name="유통·공급 병목 해소",
-         checks=["전엔 더뎠다", "가속 폭", "두 분기 연속", "성장 크기", "해소 뒤 마진"]),
+         checks=["전엔 더딤", "가속 폭", "두 분기 연속", "성장 크기", "마진 유지"], ab=["더딤", "가속", "연속", "크기", "마진"]),
     dict(id=5, short="단기 폭발", name="단기 폭발 트렌드",
-         checks=["폭발 크기", "실적 동반", "연속성", "꺾임 없음", "내년도 성장"]),
+         checks=["매출 폭발", "이익 폭발", "연속성", "꺾임 없음", "내년 성장"], ab=["매출", "이익", "연속", "안꺾임", "내년"]),
     dict(id=6, short="재평가", name="분사·구조조정·밸류업 재평가",
-         checks=["싸다", "주식 수 감소", "이익 체력(ROE)", "이익 방향", "예상 상향"]),
+         checks=["저평가", "자사주(주식 수↓)", "ROE", "내년 이익", "가이던스 상향"], ab=["저평가", "자사주", "ROE", "내년", "가이던스"]),
 ]
 
 
@@ -393,7 +396,7 @@ def stage_growth(yo):
 
 
 def screen(f):
-    """패턴별 (점수, 체크 표시 5개, 체크 설명 5개, 단계)."""
+    """패턴별 체크 5개(표시·숫자 한 토막)와 단계."""
     out = {}
     yo, om, od, oy = f["yo"], f["om"], f["od"], f["oy"]
     y4, y6 = last(yo, 4), last(yo, 6)
@@ -401,8 +404,11 @@ def screen(f):
     commodity = f["sect"] in COMMODITY and not ai_tag(f["k"])   # 전선(후지쿠라 등)은 비철이어도 AI 인프라
     growth_ok = f["sect"] not in FIN_SECT and not commodity and f["pts"][-1]["rev"] > 0
     big = f["cap"] >= 5
+    gd = f["guide"]                                        # (가이던스 변화 %, 무엇의 가이던스) 또는 None
+    m_guide = mark(gd[0] if gd else None, lambda v: v >= 3, lambda v: v >= 0)
+    t_guide = f"{gd[1]} {pct(gd[0])}" if gd else "가이던스 없음"
 
-    CORE = {1: 1, 2: 0, 3: 1, 4: 1, 5: 0, 6: 1}           # 패턴의 핵심 체크(●가 아니면 A 못 받음)
+    CORE = {1: 1, 2: 0, 3: 1, 4: 1, 5: 0, 6: 1}           # 패턴의 핵심 체크(●가 아니면 못 올라감)
 
     def pack(pid, marks, notes, stage):
         sc = sum(2 if m == F else 1 if m == H else 0 for m in marks)
@@ -426,11 +432,11 @@ def screen(f):
             dm = statistics.mean(a4) - statistics.mean(b4) if len(a4) >= 3 and len(b4) >= 3 else None
             m5 = mark(dm, lambda v: v >= 1, lambda v: v >= -1)
             pack(1, [m1, m2, m3, m4, m5],
-                 [f"매출 YoY {' / '.join(pct(v) for v in y4)}",
-                  f"시총 ${f['cap']:.0f}B · 영업이익률 {pct(om[-1], False)}",
-                  f"최근 {pct(cy)} vs 앞 3분기 평균 {pct(statistics.mean(prev3)) if prev3 else '–'}",
-                  f"영업이익률 전년비 {pp(od[-1])}",
-                  f"최근 4분기 평균 이익률 {pp(dm)} (그 앞 4분기 대비)"],
+                 [" / ".join(pct(v) for v in y4),
+                  f"${f['cap']:.0f}B · 이익률 {pct(om[-1], False)}",
+                  f"{pct(cy)} (앞 평균 {pct(statistics.mean(prev3)) if prev3 else '–'})",
+                  pp(od[-1]),
+                  pp(dm)],
                  stage_growth(yo))
 
         # ② 브랜드 + 지역 확장 (소비 업종만)
@@ -446,20 +452,20 @@ def screen(f):
             if f["mon"]:
                 pos = sum(1 for v in f["mon"]["v"] if v > 0)
                 m4 = F if pos == len(f["mon"]["v"]) else H if pos >= len(f["mon"]["v"]) - 2 else N
-                t4 = f"월차 {f['mon']['metric']} 최근 {len(f['mon']['v'])}달 중 {pos}달 플러스 ({pct(f['mon']['v'][-1])}, {f['mon']['last'][2:].replace('-', '.')})"
+                t4 = f"{f['mon']['metric']} {len(f['mon']['v'])}달 중 {pos}달 + ({pct(f['mon']['v'][-1])})"
             elif f["surp"]:
                 pos = sum(1 for v in f["surp"] if v > 0)
                 m4 = F if pos == len(f["surp"]) else H if pos >= len(f["surp"]) - 1 else N
-                t4 = f"EPS 서프라이즈 최근 {len(f['surp'])}번 중 {pos}번 상회"
+                t4 = f"서프라이즈 {len(f['surp'])}번 중 {pos}번"
             else:
-                m4, t4 = U, "월차·서프라이즈 자료 없음"
+                m4, t4 = U, "–"
             m5 = mark(f["g_rev"], lambda v: v >= 8, lambda v: v >= 4)
             pack(2, [m1, m2, m3, m4, m5],
-                 [f"매출 YoY 최근 {len(c6)}분기 중 {n5}번 +5% 이상",
-                  f"성장률 흔들림(표준편차) {sd:.0f}%p" if sd is not None else "–",
-                  f"평균 이익률 {pp(dm)} (전년 4분기 대비)",
+                 [f"{len(c6)}분기 중 {n5}번 +5%↑",
+                  f"편차 {sd:.0f}%p" if sd is not None else "–",
+                  pp(dm),
                   t4,
-                  f"내년 매출 컨센 {pct(f['g_rev'])}"],
+                  f"내년 매출 {pct(f['g_rev'])}"],
                  stage_growth(yo))
 
         # ③ 구조적 개선
@@ -476,21 +482,15 @@ def screen(f):
                     break
             m3 = F if run >= 3 else H if run == 2 else N
             m4 = mark(oy[-1], lambda v: v >= 40, lambda v: v >= 15)
-            if f["mkt"] == "jp" and f["guide"] is not None:
-                m5 = mark(f["guide"], lambda v: v >= 5, lambda v: v >= 0)
-                t5 = f"회사 통기 영업이익 예상 최초 대비 {pct(f['guide'])}"
-            else:
-                m5 = mark(f["g_eps"], lambda v: v >= 15, lambda v: v >= 5)
-                t5 = f"내년 EPS 컨센 {pct(f['g_eps'])}"
             st = "초입" if run <= 2 else "한창"
             if run >= 3 and len(clean(od[-3:])) == 3 and od[-1] < max(clean(od[-3:])) * 0.5:
                 st = "후반"
-            pack(3, [m1, m2, m3, m4, m5],
-                 [f"매출 YoY 최저 {pct(min(past))} → 최근 {pct(cy)}",
-                  f"영업이익률 {pct(om[-1], False)} (전년비 {pp(od[-1])})",
-                  f"이익률 개선 {run}분기 연속",
-                  f"영업이익 YoY {pct(oy[-1])}",
-                  t5], st)
+            pack(3, [m1, m2, m3, m4, m_guide],
+                 [f"{pct(min(past))} → {pct(cy)}",
+                  f"{pct(om[-1], False)} ({pp(od[-1])})",
+                  f"{run}분기 연속",
+                  pct(oy[-1]),
+                  t_guide], st)
 
         # ④ 병목 해소 — 더디던 매출이 갑자기 빨라짐
         base = clean(yo[-6:-2])
@@ -503,11 +503,11 @@ def screen(f):
                 m4 = mark(cy, lambda v: v >= 20, lambda v: v >= 12)
                 m5 = mark(od[-1], lambda v: v >= 0, lambda v: v >= -2)
                 pack(4, [m1, m2, m3, m4, m5],
-                     [f"앞 4분기 평균 매출 YoY {pct(b)}",
-                      f"최근 {pct(cy)} — {pp(cy - b)} 가속",
-                      f"직전 분기 {pct(py)}",
-                      f"최근 매출 YoY {pct(cy)}",
-                      f"영업이익률 전년비 {pp(od[-1])}"],
+                     [f"앞 평균 {pct(b)}",
+                      pp(cy - b),
+                      f"직전 {pct(py)}",
+                      pct(cy),
+                      pp(od[-1])],
                      "초입" if m3 == N else "한창")
 
         # ⑤ 단기 폭발
@@ -518,7 +518,8 @@ def screen(f):
             m3 = mark(py, lambda v: v >= 40, lambda v: v >= 25)
             pk = max(clean(last(yo, 6)))
             m4 = F if cy >= pk - 5 else H if cy >= 20 else N
-            m5 = mark(f["g_eps"] if f["g_eps"] is not None else f["g_rev"], lambda v: v >= 20, lambda v: v >= 5)
+            nx = f["g_eps"] if f["g_eps"] is not None else f["g_rev"]
+            m5 = mark(nx, lambda v: v >= 20, lambda v: v >= 5)
             c4 = clean(last(yo, 4))
             if cy < 20 or cy < pk * 0.5:
                 st = "꺾임"
@@ -529,11 +530,11 @@ def screen(f):
             else:
                 st = "한창"
             pack(5, [m1, m2, m3, m4, m5],
-                 [f"최근 매출 YoY {pct(cy)}",
-                  f"영업이익 YoY {pct(oy[-1])}",
-                  f"직전 분기 {pct(py)}",
-                  f"최근 6분기 최고 {pct(pk)} 대비 {pp(cy - pk)}",
-                  f"내년 EPS 컨센 {pct(f['g_eps'])}" if f["g_eps"] is not None else f"내년 매출 컨센 {pct(f['g_rev'])}"],
+                 [pct(cy),
+                  pct(oy[-1]),
+                  f"직전 {pct(py)}",
+                  f"정점 대비 {pp(cy - pk)}",
+                  (f"내년 EPS {pct(f['g_eps'])}" if f["g_eps"] is not None else f"내년 매출 {pct(f['g_rev'])}")],
                  st)
 
     # ⑥ 재평가 — 금융 포함
@@ -545,20 +546,15 @@ def screen(f):
         m2 = mark(f["sh2"], lambda v: v <= (-4 if jp else -6), lambda v: v <= -2)
         m3 = mark(f["roe"], lambda v: v >= (8 if jp else 10), lambda v: v >= (5 if jp else 7))
         m4 = mark(f["g_eps"], lambda v: v >= 5, lambda v: v >= 0)
-        if f["mkt"] == "jp" and f["guide"] is not None:
-            m5 = mark(f["guide"], lambda v: v >= 5, lambda v: v >= 0)
-            t5 = f"회사 통기 영업이익 예상 최초 대비 {pct(f['guide'])}"
-        else:
-            m5 = mark(f["g_rev"], lambda v: v >= 5, lambda v: v >= 0)
-            t5 = f"내년 매출 컨센 {pct(f['g_rev'])}"
         r12 = f["px"][5]
         st = "" if r12 is None else "초입" if r12 < 10 else "한창" if r12 < 50 else "후반"
-        pack(6, [m1, m2, m3, m4, m5],
-             [f"PBR {f['pbr']:.2f}배" if f["pbr"] else "PBR –",
+        cheap = " · ".join(x for x in [f"PBR {f['pbr']:.1f}" if f["pbr"] else "", f"PER {f['per']:.0f}" if f["per"] else ""] if x)
+        pack(6, [m1, m2, m3, m4, m_guide],
+             [cheap or "–",
               f"주식 수 2년 {pct(f['sh2'])}",
-              f"ROE {pct(f['roe'], False)}" if f["roe"] is not None else "ROE –",
-              f"내년 EPS 컨센 {pct(f['g_eps'])}",
-              t5], st)
+              f"{pct(f['roe'], False)}" if f["roe"] is not None else "–",
+              f"내년 EPS {pct(f['g_eps'])}",
+              t_guide], st)
     return out
 
 
@@ -656,6 +652,70 @@ def r1(v, nd=1):
     return None if v is None else round(v, nd)
 
 
+KRW = RATES.get("KRW") or 1350.0
+
+
+def fy_table(k, f):
+    """어닝사무라이 상세창의 연간 표 — 직전·당해·차기·차차기 매출·영업이익·순이익(억 원 환산)과 PER·PBR·PSR.
+    무료 컨센서스가 주는 만큼만 채운다. 없는 칸은 None."""
+    fc = f["fc"]
+    ys = fc.get("years") or []
+    cp, cf = fc.get("curPrice"), fc.get("curFin") or fc.get("curPrice")
+    if not ys or not fc.get("mcap") or not cp or not fx(cp) or not fx(cf):
+        return None
+    act = [dict(y) for y in ys if not y.get("est")]
+    est = [dict(y) for y in ys if y.get("est")]
+    # 결산은 끝났지만 아직 발표 전인 해는 소스가 실적으로 적는데 숫자는 추정 평균이다 — 천 단위로 안 떨어지면 추정으로 돌린다.
+    if act and act[-1]["end"] >= (TODAY - timedelta(days=120)).isoformat():
+        r = act[-1].get("rev")
+        if r is not None and abs(r - round(r / 1000) * 1000) > 0.5:
+            est.insert(0, act.pop())
+    if not act:
+        return None
+    c0 = act[-1]
+    c1 = est[0] if est else {"end": None}
+    base = c1.get("end") or c0["end"]
+    y0 = int(base[:4]) + (0 if c1.get("end") else 1)
+    nxt = fc.get("next") or {}
+    shares = (c1["ni"] / c1["eps"]) if c1.get("ni") and c1.get("eps") else (fc["mcap"] / fc["price"] if fc.get("price") else None)
+    c2 = {"end": f"{y0 + 1}{base[4:]}", "rev": nxt.get("rev"), "opi": None,
+          "ni": nxt["eps"] * shares if nxt.get("eps") is not None and shares else None}
+    c3 = {"end": f"{y0 + 2}{base[4:]}", "rev": None, "opi": None, "ni": None}
+    cols = [c0, c1, c2, c3]
+    for yr, rv, op, ni, *_ in (fc.get("by") or []):
+        for c in cols[1:]:
+            if c.get("end") and int(c["end"][:4]) == yr:
+                if c is c1:
+                    c.setdefault("opi", None)
+                    if c.get("opi") is None:
+                        c["opi"] = op
+                else:
+                    c["rev"] = rv if rv is not None else c.get("rev")
+                    c["opi"] = op if op is not None else c.get("opi")
+                    c["ni"] = ni if ni is not None else c.get("ni")
+    # 일본: 당해 칸이 비면 회사 가이던스로(결산월이 같을 때만)
+    g = GSITE.get(k) or {}
+    if f["mkt"] == "jp" and c1.get("end"):
+        stg = g.get(c1["end"][:7])
+        if stg:
+            v = next((stg[x] for x in ("3Q", "2Q", "1Q", "최초") if x in stg), None)
+            if v:
+                for i, key in enumerate(("rev", "opi", "ni")):
+                    if c1.get(key) is None and len(v) > i:
+                        c1[key] = v[i]
+    kr = KRW / fx(cf)                                     # 재무 통화 1단위 = ? 원
+    mfin = fc["mcap"] * fx(cf) / fx(cp)                   # 시총을 재무 통화로
+    eok = lambda v: None if v is None else round(v * kr / 1e8)
+    ratio = lambda a, b: None if not b else ("적자" if b < 0 else round(a / b, 1))
+    names = ["직전년도", "당해년도", "차기년도", "차차기년도"]
+    return dict(
+        cap=round(f["cap"] * 1e9 * KRW),
+        c=[dict(n=names[i], e=(c.get("end") or "")[:7], r=eok(c.get("rev")), o=eok(c.get("opi")), ni=eok(c.get("ni")),
+                per=ratio(mfin, c.get("ni")), psr=ratio(mfin, c.get("rev")),
+                pbr=(ratio(fc["mcap"], fc.get("equity")) if i == 0 and fc.get("equity") else None))
+           for i, c in enumerate(cols)])
+
+
 STOCKS = {}
 for pid, lst in LIST.items():
     for k, _ in lst:
@@ -663,14 +723,15 @@ for pid, lst in LIST.items():
             continue
         f = F_ALL[k]
         pts = f["pts"]
-        q = [dict(l=qlabel(pts[i]["end"]), e=pts[i]["end"], r=pts[i]["rev"], o=pts[i].get("opi")) for i in f["idx"]]
+        long_idx = list(range(max(0, len(pts) - 20), len(pts)))      # 5년(20분기)
+        q = [dict(l=qlabel(pts[i]["end"]), e=pts[i]["end"], r=pts[i]["rev"], o=pts[i].get("opi")) for i in long_idx]
         w = WK.get(k)
         STOCKS[k] = dict(
             n=ko_name(k), d=(DESC.get(k) or "")[:90], m=f["mkt"], sec=f["sect"], cap=round(f["cap"], 1),
             cur=f["cur"], pc=f["fc"].get("curPrice") or "",
             px=[f["px"][0], f["px"][1]] + [r1(v) for v in f["px"][2:8]],
             rs=f.get("rs"), spot=spot(f), ai=ai_tag(k), per=r1(f["per"]), pbr=r1(f["pbr"], 2), nx=NEXT.get(k, "")[:10] if NEXT.get(k, "9999") != "9999" else "",
-            q=q, y=[r1(v) for v in f["yo"]], om=[r1(v) for v in f["om"]],
+            q=q, y=[r1(yoy_of(pts, i)) for i in long_idx], om=[r1(opm(pts[i])) for i in long_idx], fy=fy_table(k, f),
             w=[w[0], [round(x, 2) for x in w[1]]] if w else None,
             pv=(prev or {}).get(k, "......") if prev is not None else None)
 

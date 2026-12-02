@@ -27,7 +27,7 @@ jobs:
             '/translit.py' '/companies.py' '/companies_us.py' '/companies_hk.py' \
             '/data/financials.json' '/data/financials_intl.json' '/data/financials_hk_em.json' \
             '/data/forecast.json' '/data/caps.json' '/data/px_s*.json' '/data/surprise_us_s*.json' \
-            '/data/guidance_hist_jp.json' '/data/monthly_nums_jp.json' \
+            '/data/guide_site.json' '/data/monthly_nums_jp.json' \
             '/data/desc_ko_ai*.json' '/data/names_ko_ai*.json' \
             '/data/earnings_us.json' '/data/earnings.json' '/data/earnings_jp_sched.json' '/data/earnings_hk.json'
           du -sh data
