@@ -1,0 +1,43 @@
+name: screen
+# 어닝사무라이 주가 갱신(07:23 · 21:33 UTC) 뒤에 돈다 = 한국 시각 17:10 · 07:40
+on:
+  schedule:
+    - cron: '10 8 * * 1-5'
+    - cron: '40 22 * * 1-5'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['screen.py', 'template.html']
+permissions:
+  contents: write
+concurrency:
+  group: screen
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: 어닝사무라이 data 받기 (필요한 파일만)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/CBturbomax/Earning-Samurai-Calendar es
+          cd es
+          git sparse-checkout set --no-cone \
+            '/translit.py' '/companies.py' '/companies_us.py' '/companies_hk.py' \
+            '/data/financials.json' '/data/financials_intl.json' '/data/financials_hk_em.json' \
+            '/data/forecast.json' '/data/caps.json' '/data/px_s*.json' '/data/surprise_us_s*.json' \
+            '/data/guidance_hist_jp.json' '/data/monthly_nums_jp.json' \
+            '/data/desc_ko_ai*.json' '/data/names_ko_ai*.json' \
+            '/data/earnings_us.json' '/data/earnings.json' '/data/earnings_jp_sched.json' '/data/earnings_hk.json'
+          du -sh data
+      - name: 스크리닝
+        run: python3 screen.py es "$(TZ=Asia/Seoul date +%F)"
+      - name: 되커밋
+        run: |
+          git config user.name "screening-samurai-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add index.html data/history.json
+          git diff --cached --quiet && { echo "바뀐 것 없음"; exit 0; }
+          git commit -m "screen: $(TZ=Asia/Seoul date '+%F %H:%M') 갱신"
+          git push
