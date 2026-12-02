@@ -198,8 +198,6 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
 <header>
  <a class="back" href="https://shogun-cb.github.io/">← SHOGUN</a>
  <h1><img class="mark" src="samurai-icon.png" alt="">SCREENING SAMURAI<span>.</span></h1>
- <div class="sub">여섯 가지 승리 패턴에 지금 맞는 미국·일본·홍콩 주식</div>
- <div class="meta" id="meta"></div>
  <div class="rule"></div>
 </header>
 <div class="sticky"><div class="bar"><nav class="chips" id="mchips"></nav><span class="sep"></span><nav class="chips" id="aichips"></nav></div></div>
@@ -272,7 +270,6 @@ const isNew=(k,pid)=>{const s=D.stocks[k];return s.pv!=null&&s.pv[pid-1]!=='A'&&
 
 /* ── 머리 ── */
 const U=D.univ,tot=U.us+U.jp+U.hk;
-$('#meta').textContent=`주가 ${D.asof} 기준 · 대상 ${tot.toLocaleString()}종목(미국 ${U.us.toLocaleString()} · 일본 ${U.jp.toLocaleString()} · 홍콩 ${U.hk.toLocaleString()}) · 실적·컨센서스는 어닝사무라이 · 매일 자동`;
 function mchips(){
  const c=m=>D.patterns.reduce((a,p)=>a+(m==='all'?['us','jp','hk'].reduce((b,x)=>b+CN(D.counts[p.id][x],'A'),0):CN(D.counts[p.id][m],'A')),0);
  $('#mchips').innerHTML=[['all','전체']].concat(['us','jp','hk'].map(m=>[m,MK[m][0]])).map(([m,n])=>`<button data-m="${m}" class="${st.mkt===m?'on':''}">${m!=='all'?`<i style="background:${MK[m][1]}"></i>`:''}${n}<b>A ${c(m)}</b></button>`).join('');
@@ -323,7 +320,7 @@ function rows(){
 function render2(){
  $('#ptabs').innerHTML=D.patterns.map(p=>{const n=D.hits[p.id].filter(h=>inM(h.k)&&h.g==='A').length;return `<button data-p="${p.id}" class="${st.pid===p.id?'on':''}">${NUM[p.id]} ${esc(p.short)}<b>${n}</b></button>`}).join('');
  const p=D.patterns[st.pid-1];
- $('#pinfo').innerHTML=`<span class="nm">${NUM[p.id]} ${esc(p.name)}</span><span class="cs">사례 · ${esc(p.cases)}</span><div class="ck">${p.checks.map((c,i)=>`<span><em>${i+1}</em>${esc(c)}</span>`).join('')}</div>`;
+ $('#pinfo').innerHTML=`<span class="nm">${NUM[p.id]} ${esc(p.name)}</span><div class="ck">${p.checks.map((c,i)=>`<span><em>${i+1}</em>${esc(c)}</span>`).join('')}</div>`;
  drawScatter();
 }
 $('#ptabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.pid=+b.dataset.p;st.open=null;render2();render3()};
