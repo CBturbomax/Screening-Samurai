@@ -395,7 +395,7 @@ function detail(h){
  const others=D.patterns.filter(q=>q.id!==st.pid&&D.hits[q.id].some(x=>x.k===k)).map(q=>{const x=D.hits[q.id].find(x=>x.k===k);return `<span class="pb">${NUM[q.id]} ${esc(q.short)} ${'★'.repeat(x.s)}</span>`}).join('');
  const MS={'●':['★','on'],'◐':['★','half'],'○':['☆',''],'?':['?','']};
  return `<div class="dbox"><div class="dhead"><h3>${esc(S.n)}</h3><span class="mu">${esc(code)} · ${MK[S.m][0]}</span>${S.ai?`<span class="ai" style="margin:0">${AIL[S.ai]}</span>`:''}<span class="stars">${stars(h.s)}</span>${h.st?`<span class="tag ${h.st}">${h.st}</span>`:''}${others}${S.d?`<div class="ds">${esc(S.d)}</div>`:''}</div>
- <div class="dgrid"><div><div class="cks">${p.checks.map((c,i)=>`<div class="ckr"><span class="mk ${MS[h.m[i]][1]}">${MS[h.m[i]][0]}</span><span class="lb">${esc(c)}</span><span class="nt">${esc(h.t[i])}</span></div>`).join('')}</div>${fyTable(S)}</div>
+ <div class="dgrid"><div>${fyTable(S)}</div>
  <div class="card chart" id="pxc"></div></div>
  <div class="card chart fin" id="finc"></div></div>`;
 }
