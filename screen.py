@@ -1085,11 +1085,22 @@ for m in ("us", "jp", "hk"):
         n_ = len(f["pts"])
         ends = [p["end"][:7] for p in f["pts"]]
         o_ = (ADJ.get("일회성") or {}).get(k) or {}
-        bad = set(o_.get("분기", [])) if isinstance(o_, dict) else set()
+        amt = o_.get("금액") or {}                          # 금액을 아는 일회성: 그 분기 영업이익에서 빼고(손실이면 더하고) 다시 잰다
+        bad = set(o_.get("분기", [])) - set(amt)            # 금액을 모르는 일회성: 그 분기를 통째로 뺀다
         badi = {i for i, e in enumerate(ends) if e in bad}
+        om_l, od_l = f["om"], f["od"]
+        if amt:
+            pa = [dict(p) for p in f["pts"]]
+            for p_ in pa:
+                v_ = amt.get(p_["end"][:7])
+                # 이익이 그 분기 영업이익보다 크면 데이터 쪽 영업이익엔 애초에 안 들어간 것 -> 손대지 않는다
+                if v_ is not None and p_.get("opi") is not None and not (v_ > 0 and v_ >= p_["opi"]):
+                    p_["opi"] = p_["opi"] - v_
+            om_l = [opm(pa[i]) for i in range(n_ - len(f["om"]), n_)]
+            od_l = [opm_delta(pa, i) for i in range(n_ - len(f["od"]), n_)]
         keep = lambda xs, yr=False: [x for i, x in zip(range(n_ - len(xs), n_), xs)
                                      if x is not None and i not in badi and not (yr and i - lag in badi)]
-        od4, om4 = keep(f["od"], True)[-4:], keep(f["om"])[-4:]
+        od4, om4 = keep(od_l, True)[-4:], keep(om_l)[-4:]
         if o_.get("매출") and badi:                          # 일회성이 매출로 잡혔으면 성장률에서도 뺀다
             g_ok = keep(f["yo"], True)[-4:]
             if len(g_ok) >= 2:
