@@ -238,6 +238,9 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
 .ptabs button b{font-size:13px}
 .heat{grid-template-columns:minmax(0,1.5fr) repeat(3,minmax(0,1fr))}
 #scatter{margin-bottom:14px}
+.backbtn{position:fixed;right:24px;bottom:24px;z-index:60;font-size:17px;font-weight:800;color:#0f1419;background:var(--yel);border:0;padding:12px 20px;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.5);display:none}
+.backbtn.on{display:block}.backbtn:hover{filter:brightness(1.08)}
+@media (max-width:600px){.backbtn{right:12px;bottom:12px;font-size:15px;padding:10px 16px}}
 .pxret{font-size:14px;font-weight:800;margin-left:8px}
 .pxbtns{margin-left:auto;display:inline-flex;gap:4px;float:right}
 .pxb{background:#17202a;color:#9fb0c0;border:1px solid #2a3642;padding:2px 8px;font-size:12px;font-weight:700;cursor:pointer}
@@ -311,6 +314,7 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
 <footer id="foot"></footer>
 </main>
 <div class="tip" id="tip"></div>
+<button class="backbtn" id="backbtn">↩ 보던 곳으로</button>
 <script>
 const D=/*__DATA__*/null;
 const MK={us:['미국','var(--us)','#5B9BD5'],jp:['일본','var(--jp)','#F0435A'],hk:['홍콩','var(--hk)','#FFB020']};
@@ -423,7 +427,7 @@ $('#scatter').addEventListener('mousemove',e=>{const d=e.target.closest('.dot');
  const S=D.stocks[d.dataset.k],h=D.hits[st.pid].find(x=>x.k===d.dataset.k);
  showTip(e,`<b>${esc(S.n)}</b> ${esc(d.dataset.k.split(':')[1])} · ${MK[S.m][0]}<br><span style="color:#FFCB05">${'★'.repeat(h.s)}</span> ${esc(S.tr.join(' · '))}<br>고점 대비 ${S.px[7]===0?'신고가':'−'+f1(S.px[7])+'%'} · RS ${S.rs}`)});
 $('#scatter').addEventListener('mouseleave',hideTip);
-$('#scatter').addEventListener('click',e=>{const d=e.target.closest('.dot');if(d)openRow(d.dataset.k)});
+$('#scatter').addEventListener('click',e=>{const d=e.target.closest('.dot');if(d){markBack();openRow(d.dataset.k)}});
 
 /* ── 표 ── */
 const TRC={'꾸준':'ty','15%+':'ty','가속':'tb','턴어라운드':'tb','마진 개선':'tg','마진 유지':'tg','주가 강함':'to'};
@@ -718,7 +722,11 @@ function render4(){
   :'<div class="empty">없음</div>';
 }
 const pc0=v=>v==null?'—':(v>=0?'+':'−')+f1(Math.abs(v))+'%';
-$('#watch').onclick=e=>{const c=e.target.closest('.wr');if(c)openRow(c.dataset.k,+c.dataset.p)};
+$('#watch').onclick=e=>{const c=e.target.closest('.wr');if(c){markBack();openRow(c.dataset.k,+c.dataset.p)}};
+/* 보던 곳으로: 목록·차트에서 종목을 눌러 상세로 내려가면, 누르기 전 자리로 돌아가는 버튼을 띄운다 */
+let backY=null;const bb=$('#backbtn');
+function markBack(){backY=scrollY;bb.classList.add('on')}
+bb.onclick=()=>{if(backY!=null)scrollTo({top:backY,behavior:'smooth'});backY=null;bb.classList.remove('on')};
 
 $('#foot').innerHTML=`투자 권유 아님 · 숫자는 어닝사무라이(SEC·TDnet·stockanalysis·야후·나스닥·JPX) · ${D.today}`;
 function renderAll(){chips();render1();drawScatter();render3();render4()}

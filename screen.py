@@ -1024,8 +1024,10 @@ def m_and_a(k, f):
     pts = f["pts"]
     n = len(pts)
     lag = 2 if n >= 2 and (date.fromisoformat(pts[-1]["end"]) - date.fromisoformat(pts[-2]["end"])).days > 150 else 4
-    if k in ADJ.get("인수", []):
-        return max(0, n - lag), lag
+    a_ = (ADJ.get("인수") or {}).get(k)
+    if a_:                                                 # 공시로 확인한 인수: 처음 합쳐진 분기부터 계단으로 본다
+        q0 = a_["분기"] if isinstance(a_, dict) else ""
+        return next((i for i, p in enumerate(pts) if p["end"][:7] >= q0), max(0, n - lag)), lag
     rv = [p.get("rev") for p in pts]
     q = lambda i: (rv[i] / rv[i - 1] - 1) * 100 if i >= 1 and rv[i] and rv[i - 1] and rv[i - 1] > 0 else None
     for i in range(max(lag + 1, n - 6), n):
@@ -1079,9 +1081,19 @@ for m in ("us", "jp", "hk"):
             gr = min(gr, g4)
             S["ma"] = 1
         # 일회성 이익: 한 분기만 튄 이익률이 점수를 끌어올리지 않게 최근 4분기 평균·중앙값으로 본다.
-        od4, om4 = clean(last(f["od"], 4)), clean(last(f["om"], 4))
-        if k in ADJ.get("일회성", []):
-            od4 = sorted(od4)[:-1] or od4                    # 손으로 적은 일회성: 가장 크게 튄 분기를 뺀다
+        # 공시로 확인한 일회성 분기(adjust.json)는 이익률 계산에서 아예 뺀다(그 분기와 1년 뒤 분기의 '전년 대비 변화'도).
+        n_ = len(f["pts"])
+        ends = [p["end"][:7] for p in f["pts"]]
+        o_ = (ADJ.get("일회성") or {}).get(k) or {}
+        bad = set(o_.get("분기", [])) if isinstance(o_, dict) else set()
+        badi = {i for i, e in enumerate(ends) if e in bad}
+        keep = lambda xs, yr=False: [x for i, x in zip(range(n_ - len(xs), n_), xs)
+                                     if x is not None and i not in badi and not (yr and i - lag in badi)]
+        od4, om4 = keep(f["od"], True)[-4:], keep(f["om"])[-4:]
+        if o_.get("매출") and badi:                          # 일회성이 매출로 잡혔으면 성장률에서도 뺀다
+            g_ok = keep(f["yo"], True)[-4:]
+            if len(g_ok) >= 2:
+                g4 = statistics.mean(g_ok)
         mg = (statistics.mean(od4) if od4 else 0) + 0.2 * (statistics.median(om4) if om4 else 0)
         pool[k] = dict(g=min(g4, 50) + (0 if step is not None else (8 if "꾸준" in S["tr"] else 0) + (5 if "가속" in S["tr"] else 0)) + (3 if f["guide"] and f["guide"][0] > 0 else 0),
                        peg=f["per"] / max(5.0, min(gr, 60.0)), rs=(f.get("rs") or 0) - 0.8 * abs(f["px"][7] or 0),   # 주가 힘: RS 에서 52주 고점 대비 낙폭을 뺀다
