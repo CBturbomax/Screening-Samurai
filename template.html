@@ -379,25 +379,29 @@ $('#heat').onclick=e=>{const c=e.target.closest('.cell');if(!c)return;st.mkt=c.d
 function drawScatter(){
  const el=$('#scatter'),rs=rows(st.pid).filter(h=>D.stocks[h.k].rs!=null&&D.stocks[h.k].px[7]!=null);
  const W=Math.min(1100,el.clientWidth-36),ph=W<560,H=ph?Math.round(W*1.35):Math.round(W*.62);
- const fs=ph?12:14,L=ph?40:52,R=12,T=14,B=ph?40:44,pw=W-L-R,phh=H-T-B,YMIN=-60;
+ const fs=ph?12:14,L=ph?40:52,R=12,T=ph?38:46,B=ph?62:72,pw=W-L-R,phh=H-T-B,YMIN=-60;
  const x=v=>L+v/100*pw,y=v=>T+(Math.max(YMIN,-v)/YMIN)*phh;
  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:${W}px">`;
  s+=`<rect x="${x(70)}" y="${y(0)}" width="${x(100)-x(70)}" height="${y(15)-y(0)}" fill="#FFCB05" opacity=".08"/>`;
  s+=`<rect x="${x(25)}" y="${y(15)}" width="${x(100)-x(25)}" height="${y(40)-y(15)}" fill="#5B9BD5" opacity=".07"/>`;
  for(const g of [0,-10,-20,-30,-40,-50,-60]){s+=`<line x1="${L}" x2="${W-R}" y1="${y(-g)}" y2="${y(-g)}" stroke="#2a3540"/><text x="${L-6}" y="${y(-g)+4}" fill="#9aa7b4" font-size="${fs}" text-anchor="end">${g}%</text>`}
  for(const g of [0,25,50,70,100]){s+=`<line x1="${x(g)}" x2="${x(g)}" y1="${T}" y2="${T+phh}" stroke="#2a3540" stroke-dasharray="${g%50?'3 4':''}"/><text x="${x(g)}" y="${T+phh+fs+4}" fill="#9aa7b4" font-size="${fs}" text-anchor="middle">${g}</text>`}
- s+=`<text x="${L+pw/2}" y="${H-4}" fill="#c5ced7" font-size="${fs}" text-anchor="middle" font-weight="700">상대강도 RS →</text>`;
+  /* 축 제목: 세로·가로가 무엇인지 크게 */
+ const af=ph?15:19,hf=ph?12:14,ax=(t,n,h2)=>`<tspan fill="#FFCB05">${t}</tspan><tspan dx="6" fill="#fff">${n}</tspan><tspan dx="8" fill="#9aa7b4" font-size="${hf}" font-weight="600">${h2}</tspan>`;
+ s+=`<text x="0" y="${T-(ph?16:20)}" font-size="${af}" font-weight="800">${ax('세로 ↑','52주 고점 대비','위일수록 고점에 가까움')}</text>`;
+ s+=`<text x="${L+pw/2}" y="${H-6}" font-size="${af}" font-weight="800" text-anchor="middle">${ax('가로 →','상대강도 RS','오른쪽일수록 주가 힘이 셈')}</text>`;
+ s+=`<text x="${L}" y="${T+phh+fs*2+10}" fill="#9aa7b4" font-size="${hf}">← 약함</text><text x="${W-R}" y="${T+phh+fs*2+10}" fill="#9aa7b4" font-size="${hf}" text-anchor="end">강함 →</text>`;
  s+=`<text x="${x(99)}" y="${y(0)+fs+4}" fill="#FFCB05" font-size="${fs+1}" font-weight="800" text-anchor="end">주도</text>`;
  s+=`<text x="${x(99)}" y="${y(15)+fs+4}" fill="#5B9BD5" font-size="${fs+1}" font-weight="800" text-anchor="end">눌림</text>`;
  s+=`<text x="${x(1)}" y="${y(60)-6}" fill="#ED7D31" font-size="${fs+1}" font-weight="800">소외</text>`;
- s+=`<text x="${L+4}" y="${T+fs}" fill="#9aa7b4" font-size="${fs}">↑ 52주 고점 근처</text>`;
+ s+=`<text x="${L+4}" y="${T+fs}" fill="#9aa7b4" font-size="${fs}">신고가 근처</text>`;
  const cap=v=>Math.max(ph?3.5:4.5,Math.min(ph?10:14,Math.sqrt(v)*1.3));
  const pts=rs.slice().sort((a,b)=>D.stocks[b.k].cap-D.stocks[a.k].cap);
  for(const h of pts){const S=D.stocks[h.k],c=MK[S.m][2];s+=`<circle class="dot" data-k="${h.k}" cx="${x(S.rs)}" cy="${y(S.px[7])}" r="${cap(S.cap)}" fill="${c}" fill-opacity=".85" stroke="#0f1419" stroke-width="1.5"/>`}
  /* 이름표: 시총 큰 순서로, 서로 안 겹치는 자리를 찾아 최대한 다 붙인다 */
  const tw=t=>[...t].reduce((a,ch)=>a+(ch.charCodeAt(0)>0x2e80?1:.62),0);
  const zb=(tx,ty,t,f,anc)=>{const w=tw(t)*f+6;const x0=anc==='end'?tx-w:tx;return {x0,x1:x0+w,y0:ty-f,y1:ty+4}};
- const boxes=[zb(x(99),y(0)+fs+4,'주도',fs+1,'end'),zb(x(99),y(15)+fs+4,'눌림',fs+1,'end'),zb(x(1),y(60)-6,'소외',fs+1,''),zb(L+4,T+fs,'↑ 52주 고점 근처',fs,'')];
+ const boxes=[zb(x(99),y(0)+fs+4,'주도',fs+1,'end'),zb(x(99),y(15)+fs+4,'눌림',fs+1,'end'),zb(x(1),y(60)-6,'소외',fs+1,''),zb(L+4,T+fs,'신고가 근처',fs,'')];
  const circ=pts.map(h=>{const S=D.stocks[h.k];return [x(S.rs),y(S.px[7]),cap(S.cap)]});
  const hitB=(a,b)=>a.x0<b.x1&&a.x1>b.x0&&a.y0<b.y1&&a.y1>b.y0;
  const hitC=(bx,[cx,cy,r])=>{const dx=cx-Math.max(bx.x0,Math.min(cx,bx.x1)),dy=cy-Math.max(bx.y0,Math.min(cy,bx.y1));return dx*dx+dy*dy<(r-1)*(r-1)};
@@ -409,7 +413,7 @@ function drawScatter(){
   for(const far of [0,1,2]){DIR.forEach(([dx,dy],di)=>{const g=r+3+far*(ph?11:15);
     const bx0=cx+dx*g+(dx>0?0:dx<0?-w:-w/2)+(dx&&dy?0:0),by0=cy+dy*g+(dy>0?0:dy<0?-hh:-hh/2);
     const bx={x0:bx0,x1:bx0+w,y0:by0,y1:by0+hh};
-    if(bx.x0<L+2||bx.x1>W-R+10||bx.y0<0||bx.y1>T+phh-1)return;
+    if(bx.x0<L+2||bx.x1>W-R+10||bx.y0<T-10||bx.y1>T+phh-1)return;
     if(boxes.some(o=>hitB(bx,o)))return;
     const dc=circ.reduce((a,c,j)=>a+(j!==i&&hitC(bx,c)?1:0),0);if(dc>(big?1:0))return;
     const cost=dc*4+far*1.5+di*.1;if(!best||cost<best.cost)best={bx,cost,far,dx,dy}});
@@ -419,7 +423,7 @@ function drawScatter(){
    lines+=`<line x1="${cx+(tx-cx)/d*r}" y1="${cy+(ty-cy)/d*r}" x2="${tx}" y2="${ty}" stroke="#7d8a97" stroke-width="1" pointer-events="none"/>`}
   texts+=`<text x="${(bx.x0+bx.x1)/2}" y="${bx.y1-4}" fill="${LC[S.m]}" font-size="${f}" font-weight="${big?700:600}" text-anchor="middle" pointer-events="none" paint-order="stroke" stroke="#161d25" stroke-width="3">${esc(nm)}</text>`});
  s+=lines+texts;
- el.innerHTML=`<div class="chart-title">지금 주가 위치<small>점 크기 = 시총</small></div><div class="chart-note">세로 = 52주 고점 대비 · 가로 = 상대강도</div>${s}</svg>
+ el.innerHTML=`<div class="chart-title">지금 주가 위치<small>점 크기 = 시총</small></div>${s}</svg>
  <div class="legend">${['us','jp','hk'].filter(m=>st.mkt==='all'||st.mkt===m).map(m=>`<span><i style="background:${MK[m][2]}"></i>${MK[m][0]}</span>`).join('')}</div>`;
 }
 $('#scatter').addEventListener('mousemove',e=>{const d=e.target.closest('.dot');
