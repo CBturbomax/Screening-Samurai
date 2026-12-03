@@ -515,7 +515,7 @@ function pxFill(key,S0){
  if(PX[key]&&PX[key].pts)return go();
  el.innerHTML=`<div class="chart-title">주가 2년<small>주봉 종가${S0.pc?' · '+S0.pc:''}</small></div>${priceSvg(S0,PXW)}`;   // 서버가 늦거나 막히면 이 선이 남는다
  fetch(RT+'/api/px?key='+encodeURIComponent(key)).then(r=>r.json()).then(j=>{
-  if(!j||!(j.pts||[]).length)return;PX[key]={pts:j.pts,ev:j.ev||[],cur:j.cur||'',range:'1년',sel:null};
+  if(!j||!(j.pts||[]).length)return;PX[key]={pts:j.pts,ev:j.ev||[],cur:j.cur||'',range:'2년',sel:null};
   if(st.open===key)go()}).catch(()=>{});
 }
 const fmtP = v => v === 0 ? '0' : Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(1);
