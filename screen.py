@@ -70,6 +70,11 @@ SURP = {"us:" + k: v.get("s", []) for k, v in merged("surprise_us_s*.json", "sto
 GSITE = load("guide_site.json", {}) or {}
 MON = (load("monthly_nums_jp.json", {}) or {}).get("codes", {})
 DESC = merged("desc_ko_ai*.json", "ko")
+try:                                                       # 사람이 쓴 한 줄(어닝사무라이 descriptions.py)이 AI 번역을 이긴다 — 어닝사무라이와 같은 순서
+    from descriptions import DESC_KO
+    DESC.update(DESC_KO)
+except Exception:
+    pass
 NAMES_AI = merged("names_ko_ai*.json", "ko")
 
 # 일정·이름·업종(일본)
@@ -804,6 +809,52 @@ def fy_table(k, f):
            for i, c in enumerate(cols)])
 
 
+# 첫머리 회사 이름 떼기 — 어닝사무라이 build.py drop_name_lead 그대로(제목에 이름이 있으니 설명에 또 안 쓴다)
+_LEAD = re.compile(r"^([^.。]{1,30})[.。]\s+(?=\S)")
+_NAME_SUF = re.compile(r"(홀딩스|그룹|지주|주식회사|㈜|HD|홍콩 상장분|DR|\s|[()（）·\-&.,])")
+_LEAD_NOT_NAME = {"철강", "리튬", "페인트", "사모펀드", "사모펀드·보험", "연금(어뉴이티)·생명보험사", "운동화·운동복",
+                  "인쇄회로기판(PCB)", "장기요양보험", "하드디스크(HDD)"}
+
+
+def drop_name_lead(desc, names):
+    m = _LEAD.match(desc or "")
+    if not m:
+        return desc
+    first = m.group(1).strip()
+    if first in _LEAD_NOT_NAME or len(first) > 24:
+        return desc
+    rest = desc[m.end():]
+    if " " not in first:
+        return rest
+    a = _NAME_SUF.sub("", re.sub(r"\(.*?\)", "", first)).lower()
+    for nm in names:
+        b = _NAME_SUF.sub("", nm or "").lower()
+        if b and len(a) >= 2 and (a in b or b in a):
+            return rest
+    return desc
+
+
+# 어닝사무라이에 한 줄이 없는 종목 — 여기서 손으로
+DESC_HERE = {
+    "hk:00020": "AI 소프트웨어(얼굴·영상 인식, 대형언어모델)를 팔고 AI 연산용 클라우드를 빌려준다.",
+    "hk:01768": "중국 소도시 위주의 저가 과자·간식 할인점 체인.",
+    "hk:06951": "중국 통신망·데이터센터용 광케이블·전선 설비.",
+    "jp:5253": "버추얼 유튜버(홀로라이브) 소속사. 굿즈·공연·광고로 번다.",
+    "jp:9279": "돼지뼈 간장 라멘(이에케이) 체인 '마치다쇼텐'을 직영·가맹으로 운영.",
+}
+for _k, _v in DESC_HERE.items():
+    DESC.setdefault(_k, _v)
+
+
+def short_desc(t, cap=90):
+    """한 줄로. 길면 문장 끝(. ) 에서 자르고, 그래도 길면 글자 수로."""
+    t = " ".join(t.split())
+    if len(t) <= cap:
+        return t
+    cut = t[:cap].rfind(". ")
+    return t[:cut + 1] if cut >= 25 else t[:cap - 1] + "…"
+
+
 STOCKS = {}
 if True:
     for k in KEYS:
@@ -819,7 +870,7 @@ if True:
         src = "sec" if k in FIN_US and FIN_US[k].get("points") and FIN_US[k]["points"][-1]["end"] == pts[-1]["end"] else ("em" if k in FIN_EM else "sa")
         w = WK.get(k)
         STOCKS[k] = dict(
-            n=ko_name(k), d=(DESC.get(k) or "")[:90], m=f["mkt"], sec=f["sect"], cap=round(f["cap"], 1),
+            n=ko_name(k), d=short_desc(drop_name_lead(DESC.get(k) or "", (ko_name(k),))), m=f["mkt"], sec=f["sect"], cap=round(f["cap"], 1),
             cur=f["cur"], pc=f["fc"].get("curPrice") or "",
             px=[f["px"][0], f["px"][1]] + [r1(v) for v in f["px"][2:8]],
             rs=f.get("rs"), spot=spot(f), ai=ai_tag(k), per=r1(f["per"]), pbr=r1(f["pbr"], 2), nx=NEXT.get(k, "")[:10] if NEXT.get(k, "9999") != "9999" else "",

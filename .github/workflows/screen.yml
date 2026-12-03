@@ -26,7 +26,7 @@ jobs:
           git clone --depth 1 --filter=blob:none --sparse https://github.com/CBturbomax/Earning-Samurai-Calendar es
           cd es
           git sparse-checkout set --no-cone \
-            '/translit.py' '/companies.py' '/companies_us.py' '/companies_hk.py' \
+            '/translit.py' '/descriptions.py' '/companies.py' '/companies_us.py' '/companies_hk.py' \
             '/data/financials.json' '/data/financials_intl.json' '/data/financials_jp_old.json' '/data/financials_hk_em.json' \
             '/data/forecast.json' '/data/caps.json' '/data/px_s*.json' '/data/surprise_us_s*.json' \
             '/data/guide_site.json' '/data/monthly_nums_jp.json' \

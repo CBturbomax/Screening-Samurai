@@ -160,6 +160,7 @@ table.fy{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric
 .wc .pp span:not(.tag){font-size:13px;font-weight:800;background:var(--yel);color:#0f1419;padding:0 7px}
 .wc .rk{font-size:15px;font-weight:800;color:#0f1419;background:var(--yel);min-width:24px;text-align:center;align-self:center}
 .wc .sc{margin-left:auto;font-size:24px;font-weight:800;color:var(--yel)}
+.wc .bz{font-size:14px;color:#c5ced7;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
 .wc .bars{display:grid;gap:3px;margin:2px 0}
 .wc .br{display:grid;grid-template-columns:34px 1fr 26px;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
 .wc .br i{height:8px;background:#1b232c;display:block}.wc .br em{display:block;height:100%}
@@ -699,6 +700,7 @@ function render4(){
  $('#watch').innerHTML=ks.length?ks.map((k,i)=>{const S=D.stocks[k],B=S.b,b=best[k],d=dday(S.nx);
   const bars=BL.map((l,j)=>{const v=B[j+1];return `<div class="br"><span>${l}</span><i><em style="width:${v}%;background:${v>=80?'var(--yel)':'#5B9BD5'}"></em></i><b>${v}</b></div>`}).join('');
   return `<div class="card wc" data-k="${k}" data-p="${b.pid}"><div class="tp"><span class="rk">${i+1}</span><h4>${esc(S.n)}</h4><span class="mk"><span style="color:${MK[S.m][1]}">■</span> ${esc(k.split(':')[1])}</span>${S.ai?`<span class="ai">${AIL[S.ai]}</span>`:''}<span class="sc">${B[0]}</span></div>
+  ${S.d?`<div class="bz">${esc(S.d)}</div>`:''}
   <div><span class="pb">${NUM[b.pid]} ${esc(D.patterns[b.pid-1].short)}</span> <span class="stars big">${stars(b.s)}</span></div>
   <div class="bars">${bars}</div>
   <div class="kv"><div><small>매출 YoY</small><b>${pc0(B[6])}</b></div><div><small>OPM</small><b>${B[7]==null?'—':f1(B[7])+'%'}</b></div><div><small>PER</small><b>${S.per==null?'—':f1(S.per)}</b></div></div>
