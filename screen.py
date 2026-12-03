@@ -1007,10 +1007,47 @@ if True:
 # ── 살 만한 것: 시장 안에서 상대 비교한 매력도(0~100) ──
 # 별 4개 이상 패턴이 하나라도 있고, 이익이 나고(PER 이 있고), 최근 매출이 늘고 있는 종목만 줄 세운다.
 # 성장 25 · 싸다(PER ÷ 성장률) 25 · 주가 힘(RS − 고점 대비 낙폭) 20 · 마진 15 · 패턴 별 15 — 각 항목은 같은 시장 안 순위(백분위).
+# 거품 거르기: 인수로 부푼 매출 성장은 인수 뒤끼리 비교한 성장만 쓰고, 이익률은 최근 4분기 평균으로 본다(한 분기 일회성 무시).
 BEST = {}
 for pid, lst in LIST.items():
     for k, r in lst:
         BEST.setdefault(k, []).append(STAR_OF(r["sc"]))
+
+
+def m_and_a(k, f):
+    """인수 합병 의심: 매출이 한 분기에 계단처럼 뛰고(작년 같은 분기보다 20%p 넘게 더 뛰고)
+    그 뒤 YoY 가 계속 높게 붙어 있는데(전부 20% 이상, 계단 전 평균보다 25%p 이상 높음)
+    이익률은 오르지 않았다(계단 뒤 평균 − 계단 전 평균 < 2%p) = 남의 매출을 사 온 것.
+    이익률까지 오른 급성장(메모리·AI 등)은 본업 성장으로 보고 건드리지 않는다.
+    손으로 적은 adjust.json '인수' 목록도 같이 본다.
+    돌려주는 값: (계단 위치(pts 번호) 또는 None, 1년 전 간격 — 분기 4 · 반기 2)."""
+    pts = f["pts"]
+    n = len(pts)
+    lag = 2 if n >= 2 and (date.fromisoformat(pts[-1]["end"]) - date.fromisoformat(pts[-2]["end"])).days > 150 else 4
+    if k in ADJ.get("인수", []):
+        return max(0, n - lag), lag
+    rv = [p.get("rev") for p in pts]
+    q = lambda i: (rv[i] / rv[i - 1] - 1) * 100 if i >= 1 and rv[i] and rv[i - 1] and rv[i - 1] > 0 else None
+    for i in range(max(lag + 1, n - 6), n):
+        a, b = q(i), q(i - lag)
+        if a is None or b is None or a - b < (20 if i < n - 1 else 35):   # 가장 최근 분기 한 번뿐이면 더 크게 뛰어야 인수로 본다
+            continue
+        post_y = [yoy_of(pts, j) for j in range(i, n)]
+        pre_y = clean([yoy_of(pts, j) for j in range(max(0, i - lag), i)])
+        post_m = clean([opm(pts[j]) for j in range(i, n)])
+        pre_m = clean([opm(pts[j]) for j in range(max(0, i - lag), i)])
+        if None in post_y or not pre_y or not post_m or not pre_m:
+            continue
+        if min(post_y) >= 20 and statistics.mean(post_y) - statistics.mean(pre_y) >= 25 \
+                and statistics.mean(post_m) - statistics.mean(pre_m) < 2:
+            return i, lag
+    return None, lag
+
+
+ADJ = {}
+if os.path.exists(os.path.join(HERE, "adjust.json")):
+    with open(os.path.join(HERE, "adjust.json"), encoding="utf-8") as fp:
+        ADJ = json.load(fp)
 
 
 def pctl(vals, hi=True):
@@ -1030,9 +1067,25 @@ for m in ("us", "jp", "hk"):
             continue
         g4 = statistics.mean(c4)
         gr = f["g_eps"] if f["g_eps"] is not None else g4
-        pool[k] = dict(g=min(g4, 50) + (8 if "꾸준" in S["tr"] else 0) + (5 if "가속" in S["tr"] else 0) + (3 if f["guide"] and f["guide"][0] > 0 else 0),
+        # 인수로 부푼 성장: 인수 전·후가 섞인 YoY 는 버리고, 양쪽 다 인수 뒤인 분기만 쓴다. 2개 미만이면 줄 세우지 않는다.
+        step, lag = m_and_a(k, f)
+        if step is not None:
+            n_ = len(f["pts"])
+            ok = clean([y for i, y in zip(range(n_ - len(f["yo"]), n_), f["yo"]) if i - lag >= step])
+            if len(ok) < 2:
+                S["ma"] = 1
+                continue
+            g4 = statistics.mean(ok)
+            gr = min(gr, g4)
+            S["ma"] = 1
+        # 일회성 이익: 한 분기만 튄 이익률이 점수를 끌어올리지 않게 최근 4분기 평균·중앙값으로 본다.
+        od4, om4 = clean(last(f["od"], 4)), clean(last(f["om"], 4))
+        if k in ADJ.get("일회성", []):
+            od4 = sorted(od4)[:-1] or od4                    # 손으로 적은 일회성: 가장 크게 튄 분기를 뺀다
+        mg = (statistics.mean(od4) if od4 else 0) + 0.2 * (statistics.median(om4) if om4 else 0)
+        pool[k] = dict(g=min(g4, 50) + (0 if step is not None else (8 if "꾸준" in S["tr"] else 0) + (5 if "가속" in S["tr"] else 0)) + (3 if f["guide"] and f["guide"][0] > 0 else 0),
                        peg=f["per"] / max(5.0, min(gr, 60.0)), rs=(f.get("rs") or 0) - 0.8 * abs(f["px"][7] or 0),   # 주가 힘: RS 에서 52주 고점 대비 낙폭을 뺀다
-                       mg=(f["od"][-1] or 0) + 0.2 * (f["om"][-1] or 0),
+                       mg=mg,
                        pt=max(st4) + 0.5 * (len(st4) - 1), g4=g4, om=f["om"][-1], gr=gr)
     G, V, R, M, P = (pctl({k: v[x] for k, v in pool.items()}, hi) for x, hi in
                      (("g", True), ("peg", False), ("rs", True), ("mg", True), ("pt", True)))
