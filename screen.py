@@ -140,7 +140,7 @@ AI_RULES = [
 AI_SEED = {}
 for _t, _codes in {
     "인프라": "us:COHR us:LITE us:CIEN us:ANET us:CLS us:FN us:AAOI us:CRDO us:ALAB us:MRVL us:SMCI us:DELL us:HPE "
-             "us:VRT us:APH us:GLW us:JBL us:WDC us:STX us:NTAP us:PSTG us:GEV us:ETN us:PWR us:CEG us:VST us:TLN "
+             "us:VRT us:APH us:GLW us:JBL us:WDC us:STX us:NTAP us:PSTG us:P us:GEV us:ETN us:PWR us:CEG us:VST us:TLN "
              "us:BE us:HUBB us:POWL us:MOD us:NVT us:CRWV us:NBIS us:IREN us:APLD us:EQIX us:DLR "
              "jp:5803 jp:5801 jp:5802 jp:4062 jp:6787 jp:6501 jp:6504 jp:6503 jp:5333 "
              "hk:06869 hk:00285 hk:02382",
