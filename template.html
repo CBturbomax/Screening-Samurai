@@ -116,7 +116,7 @@ table.t{border-collapse:collapse;width:100%;font-size:15px;background:var(--card
 .pos{color:#7BC47F}.neg{color:var(--org)}
 .mu{color:var(--mut)}
 /* 상세 */
-.det td{padding:0!important;background:#121920!important;white-space:normal;text-align:left}
+.det>td{padding:0!important;background:#121920!important;white-space:normal;text-align:left}
 .dbox{padding:18px 18px 20px;border-left:3px solid var(--yel);position:sticky;left:0}
 .dhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px;margin-bottom:12px}
 .dhead h3{font-size:26px;font-weight:800}
@@ -248,6 +248,37 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
 .pxsvg{touch-action:none;cursor:crosshair;user-select:none}
 .finsvg .fx.now{fill:#fff;font-weight:800}
 .finlegend .lg[style*="--c"]::before{color:var(--c)}
+.biz{margin:0 0 14px;padding:12px 14px;border-radius:10px;background:#141c24;border-left:3px solid #F0435A;font-size:19px;line-height:1.55;color:#fff}
+.fcwrap{display:inline-block;max-width:100%;overflow-x:auto;margin:0 0 16px;border:1px solid #243039;border-radius:10px}
+.fctab{border-collapse:collapse;font-size:16px;font-variant-numeric:tabular-nums}
+.fcbox{display:inline-block;max-width:100%}
+.fccap{text-align:right;margin:0 0 10px}
+.fccap .capbox{display:inline-flex;align-items:baseline;gap:8px;padding:6px 14px;font-size:14px;font-weight:600;color:#ffd98a;background:rgba(255,176,32,.10);border:1.5px solid rgba(255,176,32,.55);border-radius:10px}
+.fccap b{color:#fff;font-size:22px;font-weight:800;letter-spacing:-.2px}
+.fcbox .fcwrap{display:block}
+.fctab tr,.fctab th,.fctab td{background:transparent}
+.fctab th,.fctab td{padding:7px 16px;text-align:right;white-space:nowrap;font-size:16px;line-height:1.4;height:auto;border:0}
+.fctab thead th{background:#22384c!important;color:#a9bccb;font-weight:600;font-size:13px;line-height:1.3;padding:8px 16px;vertical-align:bottom;border-bottom:2px solid #3a5a76}
+.fctab thead th:first-child{text-align:left;font-weight:400;font-size:12px}
+.fctab thead th b{display:block;color:#fff;font-size:15px}
+.fctab thead th small{display:block;font-weight:400;font-size:12px;color:#8fa7ba}
+.fctab tbody tr{background:#141c24!important}
+.fctab tbody tr+tr>*{border-top:1px solid #1f2a33}
+.fctab tbody th{text-align:left;color:#93a4b1;font-weight:600;background:#18222b!important;border-right:1px solid #243039}
+.fctab tbody td{color:#fff}
+.fctab tbody td.na{color:#4a5866}
+.fctab tr.gap>*{border-top:1px solid #2f4252!important}
+.fctab tr.per>*{background:rgba(255,176,32,.09)!important;border-top:1px solid rgba(255,176,32,.35)!important;border-bottom:1px solid rgba(255,176,32,.35)}
+.fctab tr.per th{color:#FFB020;border-left:3px solid #FFB020}
+.fctab tr.per td{color:#ffe2a8;font-weight:600}
+.fctab tr.per td.cur{background:rgba(255,176,32,.17)!important;color:#fff;font-weight:800}
+.fctab .cur{background:rgba(91,155,213,.10)!important}
+.fctab thead th.cur{background:#2b5578!important;box-shadow:inset 0 3px 0 #5B9BD5}
+.fctab thead th.cur b{color:#9cc6ee}
+.fctab td.cur{font-weight:700}
+.fctab .pst b{color:#c9d4dc}
+@media (max-width:600px){.biz{font-size:15px;padding:10px 12px}.fcbox{display:block}.fctab th,.fctab td{padding:5px 6px!important;font-size:12px!important}.fctab thead th b{font-size:12px}.fctab thead th small{font-size:10px}.fccap b{font-size:17px}}
+.dgrid>div{min-width:0}
 </style>
 </head>
 <body>
@@ -401,17 +432,23 @@ function detail(h){
  const k=h.k,S=D.stocks[k],code=k.split(':')[1],p=D.patterns[st.pid-1];
  const others=D.patterns.filter(q=>q.id!==st.pid&&D.hits[q.id].some(x=>x.k===k)).map(q=>{const x=D.hits[q.id].find(x=>x.k===k);return `<span class="pb">${NUM[q.id]} ${esc(q.short)} ${'★'.repeat(x.s)}</span>`}).join('');
  const MS={'●':['★','on'],'◐':['★','half'],'○':['☆',''],'?':['?','']};
- return `<div class="dbox"><div class="dhead"><h3>${esc(S.n)}</h3><span class="mu">${esc(code)} · ${MK[S.m][0]}</span>${S.ai?`<span class="ai" style="margin:0">${AIL[S.ai]}</span>`:''}<span class="stars">${stars(h.s)}</span>${h.st?`<span class="tag ${h.st}">${h.st}</span>`:''}${others}${S.d?`<div class="ds">${esc(S.d)}</div>`:''}</div>
- <div class="dgrid"><div>${fyTable(S)}</div>
+ return `<div class="dbox"><div class="dhead"><h3>${esc(S.n)}</h3><span class="mu">${esc(code)} · ${MK[S.m][0]}</span>${S.ai?`<span class="ai" style="margin:0">${AIL[S.ai]}</span>`:''}<span class="stars">${stars(h.s)}</span>${h.st?`<span class="tag ${h.st}">${h.st}</span>`:''}${others}</div>
+ <div class="dgrid"><div>${S.d?`<p class="biz">${esc(S.d)}</p>`:''}${fyTable(S)}</div>
  <div class="card chart" id="pxc"></div></div>
  <div class="card chart fin" id="finc"></div></div>`;
 }
+/* 연간 표 — 어닝사무라이 fcstTable 과 같은 마크업·CSS(값은 screen.py 가 같은 셈으로 미리 계산) */
 function fyTable(S){const F=S.fy;if(!F)return '';
- const n=v=>v==null?'—':typeof v==='string'?v:v.toLocaleString(),r=v=>v==null?'—':typeof v==='string'?v:v.toFixed(1);
- const cap=F.cap>=1e12?(F.cap/1e12).toFixed(F.cap>=1e14?0:1).replace(/\.0$/,'')+'조 원':Math.round(F.cap/1e8).toLocaleString()+'억 원';
- const row=(lb,f,cl)=>`<tr${cl?` class="${cl}"`:''}><th>${lb}</th>${F.c.map((c,i)=>`<td class="${i===1?'cur':''}${f(c,i)==='—'?' na':''}">${f(c,i)}</td>`).join('')}</tr>`;
- return `<div class="fybox"><div class="fycap">시가총액 <b>${cap}</b></div><table class="fy"><thead><tr><th>단위: 억 원 환산</th>${F.c.map((c,i)=>`<th class="${i===1?'cur':''}"><b>${c.n}</b><small>${c.e?c.e.slice(2,4)+'.'+c.e.slice(5,7):''}</small></th>`).join('')}</tr></thead><tbody>
- ${row('매출',c=>n(c.r))}${row('영업이익',c=>n(c.o))}${row('순이익',c=>n(c.ni))}${row('PER',c=>r(c.per),'per')}${row('PBR',c=>r(c.pbr))}${row('PSR',c=>r(c.psr))}</tbody></table></div>`}
+ const n=v=>v==null?null:typeof v==='string'?v:v.toLocaleString(),r=v=>v==null?null:typeof v==='string'?v:v.toFixed(1);
+ const cell=(v,i)=>'<td class="'+(v==null?'na':'')+(i===1?' cur':'')+'">'+(v==null?'—':v)+'</td>';
+ const row=(lab,f,cls)=>'<tr'+(cls?' class="'+cls+'"':'')+'><th>'+lab+'</th>'+F.c.map((c,i)=>cell(f(c,i),i)).join('')+'</tr>';
+ const ym=d=>d?d.slice(2,4)+'.'+d.slice(5,7):'';
+ const capTxt=!F.cap?'':F.cap>=1e12?(F.cap/1e12).toFixed(F.cap>=1e14?0:1).replace(/\.0$/,'')+'조 원':Math.round(F.cap/1e8).toLocaleString()+'억 원';
+ return '<div class="fcbox">'+(capTxt?'<div class="fccap"><span class="capbox">시가총액<b>'+capTxt+'</b></span></div>':'')+
+  '<div class="fcwrap"><table class="fctab"><thead><tr><th>단위: 억 원 환산</th>'+
+  F.c.map((c,i)=>'<th class="'+(i===1?'cur':i?'est':'pst')+'"><b>'+c.n+'</b><small>'+ym(c.e)+'</small></th>').join('')+'</tr></thead><tbody>'+
+  row('매출',c=>n(c.r))+row('영업이익',c=>n(c.o))+row('순이익',c=>n(c.ni))+row('PER',c=>r(c.per),'gap per')+row('PBR',c=>r(c.pbr))+row('PSR',c=>r(c.psr))+
+  '</tbody></table></div></div>'}
 function drawDetail(k){
  const fin=$('#finc');if(!fin)return;const S=D.stocks[k];
  const db=fin.closest('.dbox');db.style.width=$('.tw').clientWidth+'px';
