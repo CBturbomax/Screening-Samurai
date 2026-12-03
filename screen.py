@@ -1040,6 +1040,15 @@ for m in ("us", "jp", "hk"):
         sc = round(.25 * G[k] + .25 * V[k] + .2 * R[k] + .15 * M[k] + .15 * P[k])
         STOCKS[k]["b"] = [sc, G[k], V[k], R[k], M[k], P[k], r1(v["g4"]), r1(v["om"]), r1(v["gr"])]
 
+# 살 만한 것: 손으로 적은 '사야 하는 이유' 한 줄 (reasons.json)
+_RP = os.path.join(HERE, "reasons.json")
+if os.path.exists(_RP):
+    with open(_RP, encoding="utf-8") as fp:
+        REASON = json.load(fp)
+    for k in STOCKS:
+        if REASON.get(k):
+            STOCKS[k]["y"] = REASON[k]
+
 UNIV = {m: sum(1 for f in F_ALL.values() if f["mkt"] == m) for m in ("us", "jp", "hk")}
 asof = max((f["px"][0] for f in F_ALL.values()), default=TODAY.isoformat())
 

@@ -151,9 +151,16 @@ table.fy{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric
 .fin{margin-top:14px}
 /* 먼저 볼 것 */
 .watch{display:block}
-.t.wl td.rk{color:var(--yel);font-weight:800;width:34px}
-.t.wl td.wd{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:0;width:38%;color:var(--sub);font-size:14px}
-.t.wl th{cursor:default}
+.wl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:column;grid-template-rows:repeat(15,auto);column-gap:28px;border-top:1px solid var(--line)}
+.wr{display:grid;grid-template-columns:30px minmax(0,auto) minmax(0,1fr);gap:12px;align-items:baseline;padding:9px 6px;border-bottom:1px solid var(--line);cursor:pointer}
+.wr:hover{background:#1d2630}
+.wr .rk{color:var(--yel);font-weight:800;font-size:16px;text-align:right}
+.wr .wn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.wr .wn i{display:inline-block;width:6px;height:14px;margin-right:8px;vertical-align:-2px}
+.wr .wn b{font-size:17px;font-weight:800}
+.wr .wn small{color:var(--mut);font-size:12px;margin-left:6px}
+.wr .wy{color:var(--yel);font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.wr .wy.mu{color:var(--mut);font-weight:600;font-size:14px}
 .cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .cols3 .card{padding:16px 18px;font-size:16px;line-height:1.7;color:var(--sub)}
 .cols3 h4{font-size:18px;font-weight:800;margin-bottom:6px}
@@ -163,7 +170,7 @@ table.fy{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric
 footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-height:1.7}
 .empty{color:var(--mut);padding:30px;text-align:center}
 @media (max-width:1000px){
- .kpi .v{font-size:48px}.t.wl .wp{display:none}.t.wl td.wd{width:30%}
+ .kpi .v{font-size:48px}.wl{grid-template-columns:1fr;grid-auto-flow:row;grid-template-rows:none}
  .dgrid{grid-template-columns:1fr}
  .t .hm2,.t .sk{display:none}table.t{font-size:14px}.t .nm b{max-width:150px}
 }
@@ -193,7 +200,7 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
  table.fy{font-size:12px}.fy th,.fy td{padding:5px 4px}.fy thead th b{font-size:12px}.fycap b{font-size:16px}
  .mini{grid-template-columns:1fr}
  .nums{grid-template-columns:repeat(2,1fr)}
- .t.wl .wd,.t.wl .wn{display:none}.t.wl td.rk{width:22px}
+ .wr{grid-template-columns:22px minmax(0,auto) minmax(0,1fr);gap:8px;padding:8px 2px}.wr .rk{font-size:14px}.wr .wn{max-width:130px}.wr .wn b{font-size:15px}.wr .wn small{display:none}.wr .wy{font-size:14px}
  .cols3{grid-template-columns:1fr}
  footer{font-size:12px}
 }
@@ -705,13 +712,13 @@ function render4(){
  const best={};D.patterns.forEach(p=>D.hits[p.id].forEach(h=>{if(h.s>=4&&(!best[h.k]||best[h.k].s<h.s))best[h.k]={...h,pid:p.id}}));
  const pool=Object.keys(D.stocks).filter(k=>D.stocks[k].b&&best[k]&&okM(k)).sort((a,b)=>D.stocks[b].b[0]-D.stocks[a].b[0]);
  const N=30;let na=0;const ks=[];for(const k of pool){if(ks.length>=N)break;if(st.ai==='all'&&D.stocks[k].ai&&++na>N/3)continue;ks.push(k)}   // 한 업종(AI)이 다 차지하지 않게: AI 는 1/3 까지
- const cl=v=>v==null?'mu':v>=0?'pos':'neg';
- $('#watch').innerHTML=ks.length?`<div class="tw"><table class="t wl"><thead><tr><th class="l">#</th><th class="l">종목</th><th class="l wd">뭐 하는 회사</th><th>매출 성장</th><th>영업이익률</th><th class="wp">PER</th><th>고점 대비</th><th class="wn">다음 실적</th></tr></thead><tbody>${ks.map((k,i)=>{const S=D.stocks[k],B=S.b,b=best[k],d=dday(S.nx);
-  return `<tr class="r wc" data-k="${k}" data-p="${b.pid}"><td class="l rk">${i+1}</td><td class="l nm"><i style="background:${MK[S.m][1]}"></i><b>${esc(S.n)}</b><small>${esc(k.split(':')[1])}</small>${S.ai?`<span class="ai">${AIL[S.ai]}</span>`:''}</td><td class="l wd">${esc(S.d||'')}</td><td class="${cl(B[6])}"><b>${pc0(B[6])}</b></td><td>${B[7]==null?'—':f1(B[7])+'%'}</td><td class="wp">${S.per==null?'—':f1(S.per)}</td><td>${S.px[7]===0?'<b style="color:var(--yel)">신고가</b>':'−'+f1(S.px[7])+'%'}</td><td class="wn">${S.nx&&d>=0?`${mdd(S.nx)} <span class="mu">D-${d}</span>`:'<span class="mu">—</span>'}</td></tr>`}).join('')}</tbody></table></div>`
+ const tagY=S=>S.tr.length?S.tr.join(' · '):'';
+ $('#watch').innerHTML=ks.length?`<div class="wl">${ks.map((k,i)=>{const S=D.stocks[k],b=best[k];
+  return `<div class="wr" data-k="${k}" data-p="${b.pid}"><span class="rk">${i+1}</span><span class="wn"><i style="background:${MK[S.m][1]}"></i><b>${esc(S.n)}</b><small>${esc(k.split(':')[1])}</small></span><span class="wy${S.y?'':' mu'}">${esc(S.y||tagY(S))}</span></div>`}).join('')}</div>`
   :'<div class="empty">없음</div>';
 }
 const pc0=v=>v==null?'—':(v>=0?'+':'−')+f1(Math.abs(v))+'%';
-$('#watch').onclick=e=>{const c=e.target.closest('.wc');if(c)openRow(c.dataset.k,+c.dataset.p)};
+$('#watch').onclick=e=>{const c=e.target.closest('.wr');if(c)openRow(c.dataset.k,+c.dataset.p)};
 
 $('#foot').innerHTML=`투자 권유 아님 · 숫자는 어닝사무라이(SEC·TDnet·stockanalysis·야후·나스닥·JPX) · ${D.today}`;
 function renderAll(){chips();render1();drawScatter();render3();render4()}

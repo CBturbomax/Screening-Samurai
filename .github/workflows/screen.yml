@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['screen.py', 'template.html']
+    paths: ['screen.py', 'template.html', 'reasons.json']
 permissions:
   contents: write
   actions: write
