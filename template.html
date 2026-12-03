@@ -158,6 +158,12 @@ table.fy{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric
 .wc .mk{font-size:13px;color:var(--mut);white-space:nowrap}
 .wc .pp{display:flex;gap:4px;flex-wrap:wrap}
 .wc .pp span:not(.tag){font-size:13px;font-weight:800;background:var(--yel);color:#0f1419;padding:0 7px}
+.wc .rk{font-size:15px;font-weight:800;color:#0f1419;background:var(--yel);min-width:24px;text-align:center;align-self:center}
+.wc .sc{margin-left:auto;font-size:24px;font-weight:800;color:var(--yel)}
+.wc .bars{display:grid;gap:3px;margin:2px 0}
+.wc .br{display:grid;grid-template-columns:34px 1fr 26px;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
+.wc .br i{height:8px;background:#1b232c;display:block}.wc .br em{display:block;height:100%}
+.wc .br b{color:#fff;font-size:12px;text-align:right}
 .wc .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:2px}
 .wc .kv small{display:block;color:var(--mut);font-size:12px}
 .wc .kv b{font-size:20px;font-weight:800}
@@ -290,10 +296,10 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
 </header>
 <div class="sticky"><div class="bar"><nav class="chips" id="mchips"></nav><span class="sep"></span><nav class="chips" id="aichips"></nav><span class="sep"></span><nav class="chips" id="schips"></nav></div></div>
 
-<section id="s1">
- <div class="sh"><span class="no">01</span><h2>한눈에</h2></div>
- <div class="kpis" id="kpis"></div>
- <div class="heat" id="heat"></div>
+
+<section id="s4">
+ <div class="sh"><span class="no">01</span><h2>살 만한 것</h2></div>
+ <div class="watch" id="watch"></div>
 </section>
 
 <section id="s2">
@@ -305,9 +311,10 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
  <div class="tw"><table class="t" id="tbl"><thead></thead><tbody></tbody></table></div>
 </section>
 
-<section id="s4">
- <div class="sh"><span class="no">03</span><h2>먼저 볼 것</h2></div>
- <div class="watch" id="watch"></div>
+<section id="s1">
+ <div class="sh"><span class="no">03</span><h2>한눈에</h2></div>
+ <div class="kpis" id="kpis"></div>
+ <div class="heat" id="heat"></div>
 </section>
 
 <footer id="foot"></footer>
@@ -683,19 +690,23 @@ function priceSvg(S,W){if(!S.w)return '<div class="empty">주가 차트 없음</
  for(let i=0;i<n;i+=26){const dt=new Date(s0.getTime()+i*7*864e5);s+=`<text x="${X(i)}" y="${H-6}" fill="#9aa7b4" font-size="12" text-anchor="${i?'middle':'start'}">${String(dt.getFullYear()).slice(2)}.${String(dt.getMonth()+1).padStart(2,'0')}</text>`}
  return s+'</svg>'}
 
-/* ── 먼저 볼 것 ── */
+/* ── 살 만한 것: 시장 안 상대 비교 매력도 순 ── */
+const BL=['성장','싸다','주가','마진','패턴'];
 function render4(){
- const best={};D.patterns.forEach(p=>D.hits[p.id].forEach(h=>{if(okM(h.k)&&h.s>=4&&(!best[h.k]||best[h.k].s<h.s))best[h.k]={...h,pid:p.id}}));
- const dd=k=>{const d=dday(D.stocks[k].nx);return d==null||d<0?999:d};
- const ks=Object.keys(best).filter(k=>['주도','눌림'].includes(D.stocks[k].spot)).sort((a,b)=>best[b].s-best[a].s||(best[b].sd-best[a].sd)||(D.stocks[b].rs-D.stocks[a].rs)).slice(0,9).sort((a,b)=>dd(a)-dd(b));
- $('#watch').innerHTML=ks.length?ks.map(k=>{const S=D.stocks[k],b=best[k],d=dday(S.nx);
-  return `<div class="card wc" data-k="${k}" data-p="${b.pid}"><div class="tp"><h4>${esc(S.n)}</h4><span class="mk"><span style="color:${MK[S.m][1]}">■</span> ${esc(k.split(':')[1])}</span>${S.ai?`<span class="ai">${AIL[S.ai]}</span>`:''}</div>
+ const best={};D.patterns.forEach(p=>D.hits[p.id].forEach(h=>{if(h.s>=4&&(!best[h.k]||best[h.k].s<h.s))best[h.k]={...h,pid:p.id}}));
+ const pool=Object.keys(D.stocks).filter(k=>D.stocks[k].b&&best[k]&&okM(k)).sort((a,b)=>D.stocks[b].b[0]-D.stocks[a].b[0]);
+ let na=0;const ks=[];for(const k of pool){if(ks.length>=12)break;if(st.ai==='all'&&D.stocks[k].ai&&++na>4)continue;ks.push(k)}   // 한 업종(AI)이 다 차지하지 않게: AI 는 4개까지
+ $('#watch').innerHTML=ks.length?ks.map((k,i)=>{const S=D.stocks[k],B=S.b,b=best[k],d=dday(S.nx);
+  const bars=BL.map((l,j)=>{const v=B[j+1];return `<div class="br"><span>${l}</span><i><em style="width:${v}%;background:${v>=80?'var(--yel)':'#5B9BD5'}"></em></i><b>${v}</b></div>`}).join('');
+  return `<div class="card wc" data-k="${k}" data-p="${b.pid}"><div class="tp"><span class="rk">${i+1}</span><h4>${esc(S.n)}</h4><span class="mk"><span style="color:${MK[S.m][1]}">■</span> ${esc(k.split(':')[1])}</span>${S.ai?`<span class="ai">${AIL[S.ai]}</span>`:''}<span class="sc">${B[0]}</span></div>
   <div><span class="pb">${NUM[b.pid]} ${esc(D.patterns[b.pid-1].short)}</span> <span class="stars big">${stars(b.s)}</span></div>
-  <div class="trs">${S.tr.map(x=>`<span class="tr ${TRC[x]||''}">${x}</span>`).join('')}</div>
+  <div class="bars">${bars}</div>
+  <div class="kv"><div><small>매출 YoY</small><b>${pc0(B[6])}</b></div><div><small>OPM</small><b>${B[7]==null?'—':f1(B[7])+'%'}</b></div><div><small>PER</small><b>${S.per==null?'—':f1(S.per)}</b></div></div>
   ${S.w?miniPx(S.w[1]):''}
-  <div class="ft"><span>RS <b>${S.rs}</b> · 고점 대비 <b>${S.px[7]===0?'신고가':'−'+f1(S.px[7])+'%'}</b></span><span>${S.nx?`실적 <b>${mdd(S.nx)}</b> D-${d}`:''}</span></div></div>`}).join('')
+  <div class="ft"><span>고점 대비 <b>${S.px[7]===0?'신고가':'−'+f1(S.px[7])+'%'}</b></span><span>${S.nx&&d>=0?`실적 <b>${mdd(S.nx)}</b> D-${d}`:''}</span></div></div>`}).join('')
   :'<div class="empty">없음</div>';
 }
+const pc0=v=>v==null?'—':(v>=0?'+':'−')+f1(Math.abs(v))+'%';
 function miniPx(v){const w=300,h=46,n=v.length,mn=Math.min(...v),mx=Math.max(...v),X=i=>i/(n-1)*w,Y=x=>3+(mx-x)/(mx-mn||1)*(h-6);
  let d='';v.forEach((x,i)=>d+=(i?'L':'M')+X(i).toFixed(1)+' '+Y(x).toFixed(1));
  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="${d}" fill="none" stroke="#5B9BD5" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`}

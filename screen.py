@@ -828,6 +828,42 @@ if True:
             pv=(prev or {}).get(k, "000000") if prev is not None else None,
             tr=traits(f), sd=sorted(SEED_P.get(k, ())))
 
+# ── 살 만한 것: 시장 안에서 상대 비교한 매력도(0~100) ──
+# 별 4개 이상 패턴이 하나라도 있고, 이익이 나고(PER 이 있고), 최근 매출이 늘고 있는 종목만 줄 세운다.
+# 성장 25 · 싸다(PER ÷ 성장률) 25 · 주가 힘(RS − 고점 대비 낙폭) 20 · 마진 15 · 패턴 별 15 — 각 항목은 같은 시장 안 순위(백분위).
+BEST = {}
+for pid, lst in LIST.items():
+    for k, r in lst:
+        BEST.setdefault(k, []).append(STAR_OF(r["sc"]))
+
+
+def pctl(vals, hi=True):
+    ks = [k for k, v in vals.items() if v is not None]
+    ks.sort(key=lambda k: vals[k] if hi else -vals[k])
+    n = len(ks)
+    return {k: int(round(100 * i / max(1, n - 1))) for i, k in enumerate(ks)}
+
+
+for m in ("us", "jp", "hk"):
+    pool = {}
+    for k, S in STOCKS.items():
+        f = F_ALL[k]
+        st4 = [x for x in BEST.get(k, []) if x >= 4]
+        c4 = clean(last(f["yo"], 4))
+        if S["m"] != m or not st4 or not f["per"] or f["per"] <= 0 or len(c4) < 3 or (f["yo"][-1] or -99) < 5:
+            continue
+        g4 = statistics.mean(c4)
+        gr = f["g_eps"] if f["g_eps"] is not None else g4
+        pool[k] = dict(g=min(g4, 50) + (8 if "꾸준" in S["tr"] else 0) + (5 if "가속" in S["tr"] else 0) + (3 if f["guide"] and f["guide"][0] > 0 else 0),
+                       peg=f["per"] / max(5.0, min(gr, 60.0)), rs=(f.get("rs") or 0) - 0.8 * abs(f["px"][7] or 0),   # 주가 힘: RS 에서 52주 고점 대비 낙폭을 뺀다
+                       mg=(f["od"][-1] or 0) + 0.2 * (f["om"][-1] or 0),
+                       pt=max(st4) + 0.5 * (len(st4) - 1), g4=g4, om=f["om"][-1], gr=gr)
+    G, V, R, M, P = (pctl({k: v[x] for k, v in pool.items()}, hi) for x, hi in
+                     (("g", True), ("peg", False), ("rs", True), ("mg", True), ("pt", True)))
+    for k, v in pool.items():
+        sc = round(.25 * G[k] + .25 * V[k] + .2 * R[k] + .15 * M[k] + .15 * P[k])
+        STOCKS[k]["b"] = [sc, G[k], V[k], R[k], M[k], P[k], r1(v["g4"]), r1(v["om"]), r1(v["gr"])]
+
 UNIV = {m: sum(1 for f in F_ALL.values() if f["mkt"] == m) for m in ("us", "jp", "hk")}
 asof = max((f["px"][0] for f in F_ALL.values()), default=TODAY.isoformat())
 
