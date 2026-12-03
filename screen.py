@@ -200,6 +200,57 @@ def series(k):
     return (best[1], best[2]) if best else (None, None)
 
 
+def jp_old():
+    """어닝사무라이 data/financials_jp_old.json — JPX 보관소 옛 결산단신의 **누계**를 분기로 되돌린다(어닝사무라이 jp_old_fin 과 같은 셈).
+    stockanalysis 가 20분기까지만 줘서 그 앞(2018~)을 메운다."""
+    raw = load("financials_jp_old.json", {}) or {}
+
+    def months(a, b):
+        return (int(b[:4]) - int(a[:4])) * 12 + int(b[5:7]) - int(a[5:7]) + 1
+    out = {}
+    for key, spans in raw.items():
+        by_start = {}
+        for span, row in spans.items():
+            st, _, en = span.partition("/")
+            if st and en and row.get("rev"):
+                by_start.setdefault(st, []).append((en, row))
+        q = {}
+        for st, lst in by_start.items():
+            lst.sort()
+            prev = None
+            for en, row in lst:
+                m = months(st, en)
+                if m == 3:
+                    q[en] = dict(row)
+                elif prev and months(st, prev[0]) == m - 3:
+                    q[en] = {x: (row.get(x) - prev[1][x]) if row.get(x) is not None and prev[1].get(x) is not None else None
+                             for x in ("rev", "opi")}
+                prev = (en, row)
+        pts = [{"end": en, "rev": q[en]["rev"], "opi": q[en].get("opi")} for en in sorted(q) if q[en].get("rev") and q[en]["rev"] > 0]
+        if len(pts) >= 2:
+            out[key] = {"points": pts}
+    return out
+
+
+FIN_JPOLD = jp_old()
+
+
+def series_long(k, main):
+    """차트용 긴 시계열: 고른 출처(main)에 다른 출처의 더 옛날 분기를 앞에 이어 붙인다(끝 날짜 ±20일이면 같은 분기)."""
+    out = list(main)
+    first = date.fromisoformat(out[0]["end"])
+    for s_, _ in ((FIN_US.get(k), 3), (FIN_EM.get(k), 2), (FIN_SA.get(k), 1), (FIN_JPOLD.get(k), 0)):
+        if not s_ or not s_.get("points"):
+            continue
+        old = [p for p in s_["points"] if p.get("rev") is not None and p.get("end")
+               and (first - date.fromisoformat(p["end"])).days > 20]
+        if old:
+            have = {p["end"] for p in out}
+            out = sorted([p for p in old if p["end"] not in have] + out, key=lambda p: p["end"])
+            first = date.fromisoformat(out[0]["end"])
+    return out
+
+
 def yoy_of(pts, i, field="rev"):
     """날짜로 1년 전 점을 찾는다(분기·반기 섞여도 맞는다)."""
     e = date.fromisoformat(pts[i]["end"])
@@ -759,7 +810,10 @@ if True:
         f = F_ALL[k]
         pts = f["pts"]
         # 어닝사무라이 실적 차트와 같은 모양: 1Q18 부터 최대 36분기(전년비 계산용으로 앞 4개 더)
-        fp = [[qlabel(p["end"]), p["rev"], p.get("opi"), p["end"]] for p in pts[-40:]]
+        # 1Q18 부터 전부. YoY 는 전체 시계열에서 1년 전 같은 분기를 날짜로 찾아 미리 계산해 둔다(첫 칸이 비지 않게)
+        lp = series_long(k, pts)
+        fp = [[qlabel(p["end"]), p["rev"], p.get("opi"), p["end"], r1(yoy_of(lp, i))]
+              for i, p in enumerate(lp) if p["end"] >= "2018-01-15"]
         gaps = [(date.fromisoformat(pts[i]["end"]) - date.fromisoformat(pts[i - 1]["end"])).days for i in range(max(1, len(pts) - 6), len(pts))]
         freq = "H" if gaps and statistics.median(gaps) > 150 else "Q"
         src = "sec" if k in FIN_US and FIN_US[k].get("points") and FIN_US[k]["points"][-1]["end"] == pts[-1]["end"] else ("em" if k in FIN_EM else "sa")
