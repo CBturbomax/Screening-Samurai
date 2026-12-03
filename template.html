@@ -378,7 +378,7 @@ $('#heat').onclick=e=>{const c=e.target.closest('.cell');if(!c)return;st.mkt=c.d
 /* ── 02 산점도 ── */
 function drawScatter(){
  const el=$('#scatter'),rs=rows(st.pid).filter(h=>D.stocks[h.k].rs!=null&&D.stocks[h.k].px[7]!=null);
- const W=Math.min(1100,el.clientWidth-36),ph=W<560,H=ph?Math.round(W*1.15):Math.round(W*.46);
+ const W=Math.min(1100,el.clientWidth-36),ph=W<560,H=ph?Math.round(W*1.35):Math.round(W*.62);
  const fs=ph?12:14,L=ph?40:52,R=12,T=14,B=ph?40:44,pw=W-L-R,phh=H-T-B,YMIN=-60;
  const x=v=>L+v/100*pw,y=v=>T+(Math.max(YMIN,-v)/YMIN)*phh;
  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:${W}px">`;
@@ -394,9 +394,31 @@ function drawScatter(){
  const cap=v=>Math.max(ph?3.5:4.5,Math.min(ph?10:14,Math.sqrt(v)*1.3));
  const pts=rs.slice().sort((a,b)=>D.stocks[b.k].cap-D.stocks[a.k].cap);
  for(const h of pts){const S=D.stocks[h.k],c=MK[S.m][2];s+=`<circle class="dot" data-k="${h.k}" cx="${x(S.rs)}" cy="${y(S.px[7])}" r="${cap(S.cap)}" fill="${c}" fill-opacity=".85" stroke="#0f1419" stroke-width="1.5"/>`}
- const used=[];for(const h of pts.slice(0,ph?6:14)){const S=D.stocks[h.k],cx=x(S.rs),cy=y(S.px[7])-cap(S.cap)-4;
-  if(used.some(([a,b])=>Math.abs(a-cx)<70&&Math.abs(b-cy)<fs+2))continue;used.push([cx,cy]);
-  s+=`<text x="${cx}" y="${cy}" fill="#fff" font-size="${fs}" font-weight="700" text-anchor="middle" pointer-events="none" paint-order="stroke" stroke="#161d25" stroke-width="3">${esc(S.n.length>9?S.n.slice(0,9)+'…':S.n)}</text>`}
+ /* 이름표: 시총 큰 순서로, 서로 안 겹치는 자리를 찾아 최대한 다 붙인다 */
+ const tw=t=>[...t].reduce((a,ch)=>a+(ch.charCodeAt(0)>0x2e80?1:.62),0);
+ const zb=(tx,ty,t,f,anc)=>{const w=tw(t)*f+6;const x0=anc==='end'?tx-w:tx;return {x0,x1:x0+w,y0:ty-f,y1:ty+4}};
+ const boxes=[zb(x(99),y(0)+fs+4,'주도',fs+1,'end'),zb(x(99),y(15)+fs+4,'눌림',fs+1,'end'),zb(x(1),y(60)-6,'소외',fs+1,''),zb(L+4,T+fs,'↑ 52주 고점 근처',fs,'')];
+ const circ=pts.map(h=>{const S=D.stocks[h.k];return [x(S.rs),y(S.px[7]),cap(S.cap)]});
+ const hitB=(a,b)=>a.x0<b.x1&&a.x1>b.x0&&a.y0<b.y1&&a.y1>b.y0;
+ const hitC=(bx,[cx,cy,r])=>{const dx=cx-Math.max(bx.x0,Math.min(cx,bx.x1)),dy=cy-Math.max(bx.y0,Math.min(cy,bx.y1));return dx*dx+dy*dy<(r-1)*(r-1)};
+ const DIR=[[0,-1],[1,0],[-1,0],[0,1],[.7,-.7],[-.7,-.7],[.7,.7],[-.7,.7]];
+ const LC={us:'#9CC8EE',jp:'#FF8FA0',hk:'#FFD27A'};
+ const BIG=ph?6:14;let lines='',texts='';
+ pts.forEach((h,i)=>{const S=D.stocks[h.k],[cx,cy,r]=circ[i],big=i<BIG,f=big?fs:fs-3,mx=big?9:7;
+  const nm=S.n.length>mx?S.n.slice(0,mx)+'…':S.n,w=tw(nm)*f+4,hh=f+3;let best=null;
+  for(const far of [0,1,2]){DIR.forEach(([dx,dy],di)=>{const g=r+3+far*(ph?11:15);
+    const bx0=cx+dx*g+(dx>0?0:dx<0?-w:-w/2)+(dx&&dy?0:0),by0=cy+dy*g+(dy>0?0:dy<0?-hh:-hh/2);
+    const bx={x0:bx0,x1:bx0+w,y0:by0,y1:by0+hh};
+    if(bx.x0<L+2||bx.x1>W-R+10||bx.y0<0||bx.y1>T+phh-1)return;
+    if(boxes.some(o=>hitB(bx,o)))return;
+    const dc=circ.reduce((a,c,j)=>a+(j!==i&&hitC(bx,c)?1:0),0);if(dc>(big?1:0))return;
+    const cost=dc*4+far*1.5+di*.1;if(!best||cost<best.cost)best={bx,cost,far,dx,dy}});
+   if(best&&best.cost<1.5)break}
+  if(!best)return;const {bx}=best;boxes.push(bx);
+  if(best.far){const tx=Math.max(bx.x0,Math.min(cx,bx.x1)),ty=Math.max(bx.y0,Math.min(cy,bx.y1)),d=Math.hypot(tx-cx,ty-cy)||1;
+   lines+=`<line x1="${cx+(tx-cx)/d*r}" y1="${cy+(ty-cy)/d*r}" x2="${tx}" y2="${ty}" stroke="#7d8a97" stroke-width="1" pointer-events="none"/>`}
+  texts+=`<text x="${(bx.x0+bx.x1)/2}" y="${bx.y1-4}" fill="${LC[S.m]}" font-size="${f}" font-weight="${big?700:600}" text-anchor="middle" pointer-events="none" paint-order="stroke" stroke="#161d25" stroke-width="3">${esc(nm)}</text>`});
+ s+=lines+texts;
  el.innerHTML=`<div class="chart-title">지금 주가 위치<small>점 크기 = 시총</small></div><div class="chart-note">세로 = 52주 고점 대비 · 가로 = 상대강도</div>${s}</svg>
  <div class="legend">${['us','jp','hk'].filter(m=>st.mkt==='all'||st.mkt===m).map(m=>`<span><i style="background:${MK[m][2]}"></i>${MK[m][0]}</span>`).join('')}</div>`;
 }
