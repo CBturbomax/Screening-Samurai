@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+# 예약 실행은 .github/workflows/chain.yml 이어달리기로(GitHub schedule 이 이 레포에서 안 돎, 12/03).
 """Screening Samurai — 여섯 가지 승리 패턴 × 미국·일본·홍콩 스크리닝.
 
 어닝사무라이(Earning-Samurai-Calendar)가 매일 모으는 data/ 를 그대로 읽는다.

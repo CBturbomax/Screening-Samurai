@@ -1,7 +1,8 @@
 name: screen
 # 어닝사무라이 주가 갱신(07:23 · 21:33 UTC) 뒤에 돈다 = 한국 시각 17:23 · 07:53, 놓칠 때 대비 10:37 한 번 더
 # (GitHub 예약 실행은 붐비는 정각·30분 근처에 자주 밀리거나 빠져서 어중간한 분으로 잡는다)
-on:   # 레포 이름을 바꾼 뒤 예약이 안 돌아서 다시 등록(12/03)
+# 예약(schedule)은 이 레포에서 안 돌아서 chain.yml 이어달리기가 실제로 부른다. 아래 cron 은 혹시 살아나면 쓰는 덤.
+on:
   schedule:
     - cron: '23 8 * * 1-5'
     - cron: '53 22 * * 0-4'
@@ -12,6 +13,7 @@ on:   # 레포 이름을 바꾼 뒤 예약이 안 돌아서 다시 등록(12/03)
     paths: ['screen.py', 'template.html']
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: screen
   cancel-in-progress: false
@@ -43,3 +45,9 @@ jobs:
           git diff --cached --quiet && { echo "바뀐 것 없음"; exit 0; }
           git commit -m "screen: $(TZ=Asia/Seoul date '+%F %H:%M') 갱신"
           git push
+      - name: 다음 실행 예약(이어달리기 — chain.yml)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run chain.yml

@@ -1,0 +1,44 @@
+name: chain
+# GitHub 예약(schedule)이 이 레포에서 한 번도 안 돌아서(12/02~03 확인) 이어달리기로 대신한다.
+# screen 이 끝나면 이 워크플로를 부르고, 이것은 다음 시각(한국 평일 07:53 · 10:37 · 17:23)까지 기다렸다가 screen 을 부른다.
+# 기다림이 5시간 50분을 넘으면 그만큼만 자고 자기 자신을 다시 부른다(작업 한도 6시간). 공개 레포라 러너 시간은 무료.
+# 대기자는 늘 하나만: 새로 불리면 앞의 것은 취소된다.
+on:
+  workflow_dispatch:
+permissions:
+  actions: write
+concurrency:
+  group: screen-chain
+  cancel-in-progress: true
+jobs:
+  wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: 다음 시각까지 기다렸다가 부르기
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          next=$(python3 - <<'P'
+          from datetime import datetime, timedelta, timezone
+          KST = timezone(timedelta(hours=9))
+          now = datetime.now(KST)
+          slots = [(7, 53), (10, 37), (17, 23)]
+          for d in range(8):
+              day = (now + timedelta(days=d)).date()
+              if day.weekday() >= 5:
+                  continue
+              for h, m in slots:
+                  t = datetime(day.year, day.month, day.day, h, m, tzinfo=KST)
+                  if t > now + timedelta(minutes=2):
+                      print(int((t - now).total_seconds())); raise SystemExit
+          P
+          )
+          cap=$((5*3600+50*60))
+          echo "다음 실행까지 $((next/60))분"
+          if [ "$next" -gt "$cap" ]; then
+            sleep "$cap"; gh workflow run chain.yml
+          else
+            sleep "$next"; gh workflow run screen.yml
+          fi
