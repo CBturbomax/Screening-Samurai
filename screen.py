@@ -1006,7 +1006,8 @@ if True:
 
 # ── 살 만한 것: 시장 안에서 상대 비교한 매력도(0~100) ──
 # 별 4개 이상 패턴이 하나라도 있고, 이익이 나고(PER 이 있고), 최근 매출이 늘고 있는 종목만 줄 세운다.
-# 성장 25 · 싸다(PER ÷ 성장률) 25 · 주가 힘(RS − 고점 대비 낙폭) 20 · 마진 15 · 패턴 별 15 — 각 항목은 같은 시장 안 순위(백분위).
+# 주가 힘(RS − 고점 대비 낙폭) 40 · 성장 20 · 싸다(PER ÷ 성장률) 15 · 마진 10 · 패턴 별 15 — 각 항목은 같은 시장 안 순위(백분위).
+# 주가가 센 종목 위주로 매일 갈아 끼운다(RS 60 미만·고점 대비 −25% 넘게 빠진 종목은 아예 뺀다).
 # 거품 거르기: 인수로 부푼 매출 성장은 인수 뒤끼리 비교한 성장만 쓰고, 이익률은 최근 4분기 평균으로 본다(한 분기 일회성 무시).
 BEST = {}
 for pid, lst in LIST.items():
@@ -1059,6 +1060,7 @@ def pctl(vals, hi=True):
     return {k: int(round(100 * i / max(1, n - 1))) for i, k in enumerate(ks)}
 
 
+RS_MIN, DD_MAX = 60, 25
 for m in ("us", "jp", "hk"):
     pool = {}
     for k, S in STOCKS.items():
@@ -1066,6 +1068,9 @@ for m in ("us", "jp", "hk"):
         st4 = [x for x in BEST.get(k, []) if x >= 4]
         c4 = clean(last(f["yo"], 4))
         if S["m"] != m or not st4 or not f["per"] or f["per"] <= 0 or len(c4) < 3 or (f["yo"][-1] or -99) < 5:
+            continue
+        # 주가가 센 종목만: RS 60 이상이고 52주 고점에서 25% 넘게 빠지지 않은 것. 주가가 바뀌면 목록도 매일 갈아 끼워진다.
+        if (f.get("rs") or 0) < RS_MIN or abs(f["px"][7] or 0) > DD_MAX:
             continue
         g4 = statistics.mean(c4)
         gr = f["g_eps"] if f["g_eps"] is not None else g4
@@ -1113,7 +1118,7 @@ for m in ("us", "jp", "hk"):
     G, V, R, M, P = (pctl({k: v[x] for k, v in pool.items()}, hi) for x, hi in
                      (("g", True), ("peg", False), ("rs", True), ("mg", True), ("pt", True)))
     for k, v in pool.items():
-        sc = round(.25 * G[k] + .25 * V[k] + .2 * R[k] + .15 * M[k] + .15 * P[k])
+        sc = round(.20 * G[k] + .15 * V[k] + .40 * R[k] + .10 * M[k] + .15 * P[k])
         STOCKS[k]["b"] = [sc, G[k], V[k], R[k], M[k], P[k], r1(v["g4"]), r1(v["om"]), r1(v["gr"])]
 
 # 살 만한 것: 손으로 적은 '사야 하는 이유' 한 줄 (reasons.json)
@@ -1125,12 +1130,44 @@ if os.path.exists(_RP):
         if REASON.get(k):
             STOCKS[k]["y"] = REASON[k]
 
+# 살 만한 것 목록(화면과 같은 규칙: 시장·AI 구분별 30개, '전체'에선 AI 10개까지)을 날짜별로 남겨 어제와 비교한다.
+BEST4 = {k for k, v in BEST.items() if max(v) >= 4}
+_wp = sorted((k for k, S in STOCKS.items() if S.get("b") and k in BEST4), key=lambda k: -STOCKS[k]["b"][0])
+W_TODAY = set()
+for _m in ("all", "us", "jp", "hk"):
+    for _a in ("all", "ai", "non"):
+        _na, _ks = 0, []
+        for k in _wp:
+            S = STOCKS[k]
+            if (_m != "all" and S["m"] != _m) or (_a == "ai" and not S.get("ai")) or (_a == "non" and S.get("ai")):
+                continue
+            if len(_ks) >= 30:
+                break
+            if _a == "all" and S.get("ai"):
+                _na += 1
+                if _na > 10:
+                    continue
+            _ks.append(k)
+        W_TODAY |= set(_ks)
+W_P = os.path.join(HERE, "data", "watch.json")
+WH = {}
+if os.path.exists(W_P):
+    with open(W_P, encoding="utf-8") as fp:
+        WH = json.load(fp)
+_wd = sorted(d for d in WH if d < TODAY.isoformat())
+W_PREV_DAY = _wd[-1] if _wd else None
+W_PREV = WH.get(W_PREV_DAY) if W_PREV_DAY else None
+WH[TODAY.isoformat()] = sorted(W_TODAY)
+WH = {d: WH[d] for d in sorted(WH)[-60:]}
+with open(W_P, "w", encoding="utf-8") as fp:
+    json.dump(WH, fp, ensure_ascii=False, separators=(",", ":"))
+
 UNIV = {m: sum(1 for f in F_ALL.values() if f["mkt"] == m) for m in ("us", "jp", "hk")}
 asof = max((f["px"][0] for f in F_ALL.values()), default=TODAY.isoformat())
 
 HITS_OUT = {pid: [dict(k=k, s=STAR_OF(r["sc"]), m="".join(r["m"]), t=r["t"], st=STAGE_KO.get(r["st"], r["st"]), sd=1 if r.get("seed") else 0)
                   for k, r in lst] for pid, lst in LIST.items()}
-DATA = dict(asof=asof, today=TODAY.isoformat(), prev=prev_day, univ=UNIV,
+DATA = dict(asof=asof, today=TODAY.isoformat(), prev=prev_day, univ=UNIV, wprev=W_PREV, wprevd=W_PREV_DAY,
             patterns=[dict(id=p["id"], short=p["short"], name=p["name"], checks=p["checks"]) for p in PATTERNS],
             hits=HITS_OUT, stocks=STOCKS)
 with open(os.path.join(HERE, "template.html"), encoding="utf-8") as fp:
