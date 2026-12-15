@@ -999,8 +999,6 @@ if True:
             cur=f["cur"], pc=f["fc"].get("curPrice") or "",
             px=[f["px"][0], f["px"][1]] + [r1(v) for v in f["px"][2:8]],
             rs=f.get("rs"), spot=spot(f), ai=ai_tag(k), per=r1(f["per"]), pbr=r1(f["pbr"], 2), nx=NEXT.get(k, "")[:10] if NEXT.get(k, "9999") != "9999" else "",
-            fp=fp, fq=freq, src=src, fy=fy_table(k, f),
-            w=[w[0], [round(x, 2) for x in w[1]]] if w else None,
             pv=(prev or {}).get(k, "000000") if prev is not None else None,
             tr=traits(f), sd=sorted(SEED_P.get(k, ())))
 
