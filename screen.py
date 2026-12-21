@@ -367,6 +367,11 @@ def facts(k):
         cy = est[0]
         w = max(0.0, min(1.0, (date.fromisoformat(cy["end"]) - TODAY).days / 365))
         e1, e2 = cy.get("eps"), nxt.get("eps")
+        # 12/14 무렵부터 어닝사무라이 연간 표에 올해 EPS 가 빠진 종목이 많다(stockanalysis 가 열 이름을 바꿈).
+        # 그동안 미국 PER 이 통째로 비어 '살 만한 것'에서 미국이 0곳이 됐다(12/21). 올해 EPS 가 없으면
+        # 올해 순이익 추정 ÷ 주식 수(같은 응답의 시총 ÷ 주가)로 옮긴다 — 둘 다 같은 자료의 값이라 지어 낸 숫자가 아니다.
+        if e1 is None and cy.get("ni") and fc.get("mcap") and fc.get("price") and fc["price"] > 0:
+            e1 = cy["ni"] / (fc["mcap"] / fc["price"])   # 주식 수 = 시총 ÷ 주가(둘 다 주가 통화) → 재무 통화 EPS
         if e1 is not None and e2 is not None:
             fwd = (w * e1 + (1 - w) * e2) * conv
             if fwd > 0 and not adr:
@@ -379,7 +384,8 @@ def facts(k):
         pbr = fc["pb"] * close / fc["price"]
     if act and fc.get("equity") and fc["equity"] > 0 and act[-1].get("ni") is not None:
         roe = act[-1]["ni"] / fc["equity"] * 100
-    sh = [(y["ni"] / y["eps"]) for y in act if y.get("ni") and y.get("eps") and y["ni"] > 0 and y["eps"] > 0]
+    sh = [(y["ni"] / y["eps"]) for y in act if y.get("ni") and y.get("eps") and y["ni"] > 0 and y["eps"] > 0
+          and not y.get("ea")]                             # 조정 EPS(ea)로는 주식 수가 흔들려 자사주 판단에 안 쓴다
     if len(sh) >= 3 and sh[-3] > 0:
         sh2 = (sh[-1] / sh[-3] - 1) * 100
 
