@@ -72,16 +72,19 @@ section{margin-top:44px}
 .pinfo .ck span{font-size:14px;color:var(--sub);background:var(--box);border:1px solid var(--line);padding:2px 9px}
 .pinfo .ck span em{font-style:normal;color:var(--yel);font-weight:800;margin-right:5px}
 /* 차트 */
-.chart{padding:16px 18px 10px;position:relative}
-.chart-title{font-size:20px;font-weight:800}
-.chart-title small{font-size:14px;color:var(--mut);font-weight:600;margin-left:8px}
+.chart{padding:24px 20px 16px;position:relative}
+.chart-title{font-size:30px;font-weight:800;letter-spacing:-.6px}
+.chart-title small{font-size:18px;color:#fff;font-weight:600;margin-left:12px}
 .chart-note{font-size:14px;color:var(--mut);margin-top:2px}
 .chart .src{text-align:right;font-size:12px;color:var(--mut);margin-top:4px}
 .chart svg{display:block;width:100%;height:auto;margin:10px auto 0;overflow:visible}
 .chart svg.fs{width:auto}
 .chart svg text{font-family:'42dot Sans',sans-serif}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--sub);margin-top:6px}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+/* 범례는 카드 밖 아래 가운데 (2026-12-22 사용자 지정). 누르면 그 시장 점이 꺼지고 켜짐 */
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 28px;margin:16px 0 28px}
+.legend button{background:none;border:0;padding:6px 2px;font:800 21px '42dot Sans',sans-serif;color:#fff;cursor:pointer;display:flex;align-items:center;gap:10px}
+.legend button.off{opacity:.38}
+.legend i{display:inline-block;width:16px;height:16px;border-radius:50%}
 .legend i.h{background:none!important;border:2px solid}
 .tip{position:fixed;z-index:50;pointer-events:none;background:#0b0f13;border:1px solid var(--yel);padding:8px 12px;font-size:14px;line-height:1.5;max-width:320px;display:none}
 .tip b{color:var(--yel)}
@@ -188,7 +191,7 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
  .chips button,.ptabs button{font-size:13px;padding:5px 9px}
  .bar{flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:none}.bar::-webkit-scrollbar{display:none}.bar .chips{flex-wrap:nowrap;flex:none}.bar .chips button{white-space:nowrap;flex:none}.bar .sep{flex:none}
  .pinfo .nm{font-size:18px}.pinfo .cs{font-size:13px}.pinfo .ck span{font-size:12px}
- .chart-title{font-size:16px}.chart-note{font-size:12px}
+ .chart{padding:16px 12px 10px}.chart-title{font-size:22px}.chart-title small{font-size:15px;margin-left:8px}.chart-note{font-size:12px}.legend{margin:10px 0 20px;gap:2px 20px}.legend button{font-size:17px;gap:8px}.legend i{width:13px;height:13px}
  .tools input{width:150px;font-size:14px}
  table.t{font-size:13px}.t th{font-size:11px;padding:6px 5px}.t td{padding:6px 5px}
  .t .nm .ai{display:block;width:fit-content;margin:2px 0 0 11px;font-size:10px}.t .nm b{font-size:14px;max-width:78px}.t .nm small{display:none}.t .sk{display:none}.t td,.t th{padding:6px 4px}.t .nm i{margin-right:5px}
@@ -305,6 +308,7 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
  <div class="ptabs" id="ptabs"></div>
  <div class="card pinfo" id="pinfo"></div>
  <div class="card chart" id="scatter"></div>
+ <div class="legend" id="sclg"></div>
  <div class="tools"><input id="q" placeholder="이름·코드 검색"></div>
  <div class="tw"><table class="t" id="tbl"><thead></thead><tbody></tbody></table></div>
 </section>
@@ -323,7 +327,7 @@ footer{margin-top:48px;color:var(--mut);font-size:14px;text-align:right;line-hei
 const D=/*__DATA__*/null;
 const MK={us:['미국','var(--us)','#5B9BD5'],jp:['일본','var(--jp)','#F0435A'],hk:['홍콩','var(--hk)','#FFB020']};
 const NUM=['','①','②','③','④','⑤','⑥'];
-const st={ai:'non',mkt:'all',smin:3,pid:1,q:'',sort:{k:'s',d:-1}};
+const st={ai:'non',mkt:'all',smin:3,pid:1,q:'',off:{},sort:{k:'s',d:-1}};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const f1=v=>v==null||isNaN(v)?'–':(Math.abs(v)>=10?Math.round(v).toLocaleString():(+v).toFixed(1));
@@ -349,7 +353,7 @@ function chips(){
  const p=D.patterns[st.pid-1];
  $('#pinfo').innerHTML=`<span class="nm">${NUM[p.id]} ${esc(p.name)}</span><div class="ck">${p.checks.map((c,i)=>`<span><em>★</em>${esc(c)}</span>`).join('')}</div>`;
 }
-$('#mchips').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.mkt=b.dataset.m;renderAll()};
+$('#mchips').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.mkt=b.dataset.m;st.off={};renderAll()};
 $('#aichips').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.ai=b.dataset.a;renderAll()};
 $('#schips').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.smin=+b.dataset.s;renderAll()};
 $('#ptabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.pid=+b.dataset.p;chips();drawScatter();render3()};
@@ -375,38 +379,38 @@ $('#heat').onclick=e=>{const c=e.target.closest('.cell');if(!c)return;st.mkt=c.d
 
 /* ── 02 산점도 ── */
 function drawScatter(){
- const el=$('#scatter'),rs=rows(st.pid).filter(h=>D.stocks[h.k].rs!=null&&D.stocks[h.k].px[7]!=null);
- const W=Math.min(1100,el.clientWidth-36),ph=W<560,H=ph?Math.round(W*1.35):Math.round(W*.62);
- const fs=ph?12:14,L=ph?40:52,R=12,T=ph?38:46,B=ph?62:72,pw=W-L-R,phh=H-T-B,YMIN=-60;
+ const el=$('#scatter'),rs=rows(st.pid).filter(h=>!st.off[D.stocks[h.k].m]&&D.stocks[h.k].rs!=null&&D.stocks[h.k].px[7]!=null);
+ const W=Math.min(1100,el.clientWidth-(innerWidth<=600?24:40)),ph=W<560,H=ph?Math.round(W*1.5):Math.round(W*.72);
+ const fs=ph?13:17,L=ph?44:62,R=ph?16:22,T=ph?44:56,B=ph?68:84,pw=W-L-R,phh=H-T-B,YMIN=-60;
  const x=v=>L+v/100*pw,y=v=>T+(Math.max(YMIN,-v)/YMIN)*phh;
  let s=`<svg viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:${W}px">`;
  s+=`<rect x="${x(70)}" y="${y(0)}" width="${x(100)-x(70)}" height="${y(15)-y(0)}" fill="#FFCB05" opacity=".08"/>`;
  s+=`<rect x="${x(25)}" y="${y(15)}" width="${x(100)-x(25)}" height="${y(40)-y(15)}" fill="#5B9BD5" opacity=".07"/>`;
- for(const g of [0,-10,-20,-30,-40,-50,-60]){s+=`<line x1="${L}" x2="${W-R}" y1="${y(-g)}" y2="${y(-g)}" stroke="#2a3540"/><text x="${L-6}" y="${y(-g)+4}" fill="#9aa7b4" font-size="${fs}" text-anchor="end">${g}%</text>`}
- for(const g of [0,25,50,70,100]){s+=`<line x1="${x(g)}" x2="${x(g)}" y1="${T}" y2="${T+phh}" stroke="#2a3540" stroke-dasharray="${g%50?'3 4':''}"/><text x="${x(g)}" y="${T+phh+fs+4}" fill="#9aa7b4" font-size="${fs}" text-anchor="middle">${g}</text>`}
+ for(const g of [0,-10,-20,-30,-40,-50,-60]){s+=`<line x1="${L}" x2="${W-R}" y1="${y(-g)}" y2="${y(-g)}" stroke="#2a3540"/><text x="${L-8}" y="${y(-g)+5}" fill="#c5cdd6" font-weight="700" font-size="${fs}" text-anchor="end">${g}%</text>`}
+ for(const g of [0,25,50,70,100]){s+=`<line x1="${x(g)}" x2="${x(g)}" y1="${T}" y2="${T+phh}" stroke="#2a3540" stroke-dasharray="${g%50?'3 4':''}"/><text x="${x(g)}" y="${T+phh+fs+6}" fill="#c5cdd6" font-weight="700" font-size="${fs}" text-anchor="middle">${g}</text>`}
   /* 축 제목: 세로·가로가 무엇인지 크게 */
- const af=ph?15:19,hf=ph?12:14,ax=(t,n,h2)=>`<tspan fill="#FFCB05">${t}</tspan><tspan dx="6" fill="#fff">${n}</tspan><tspan dx="8" fill="#9aa7b4" font-size="${hf}" font-weight="600">${h2}</tspan>`;
+ const af=ph?16:22,hf=ph?12.5:16,ax=(t,n,h2)=>`<tspan fill="#FFCB05">${t}</tspan><tspan dx="6" fill="#fff">${n}</tspan><tspan dx="8" fill="#9aa7b4" font-size="${hf}" font-weight="600">${h2}</tspan>`;
  s+=`<text x="0" y="${T-(ph?16:20)}" font-size="${af}" font-weight="800">${ax('세로 ↑','52주 고점 대비','위일수록 고점에 가까움')}</text>`;
  s+=`<text x="${L+pw/2}" y="${H-6}" font-size="${af}" font-weight="800" text-anchor="middle">${ax('가로 →','상대강도 RS','오른쪽일수록 주가 힘이 셈')}</text>`;
- s+=`<text x="${L}" y="${T+phh+fs*2+10}" fill="#9aa7b4" font-size="${hf}">← 약함</text><text x="${W-R}" y="${T+phh+fs*2+10}" fill="#9aa7b4" font-size="${hf}" text-anchor="end">강함 →</text>`;
- s+=`<text x="${x(99)}" y="${y(0)+fs+4}" fill="#FFCB05" font-size="${fs+1}" font-weight="800" text-anchor="end">주도</text>`;
- s+=`<text x="${x(99)}" y="${y(15)+fs+4}" fill="#5B9BD5" font-size="${fs+1}" font-weight="800" text-anchor="end">눌림</text>`;
- s+=`<text x="${x(1)}" y="${y(60)-6}" fill="#ED7D31" font-size="${fs+1}" font-weight="800">소외</text>`;
+ s+=`<text x="${L}" y="${T+phh+fs*2+12}" fill="#9aa7b4" font-size="${hf}">← 약함</text><text x="${W-R}" y="${T+phh+fs*2+12}" fill="#9aa7b4" font-size="${hf}" text-anchor="end">강함 →</text>`;
+ let zt=`<text pointer-events="none" paint-order="stroke" stroke="#161d25" stroke-width="4" x="${x(70)+8}" y="${y(15)-9}" fill="#FFCB05" font-size="${fs+3}" font-weight="800">주도</text>`;
+ s+=`<text x="${x(25)+8}" y="${y(40)-10}" fill="#5B9BD5" font-size="${fs+3}" font-weight="800">눌림</text>`;
+ s+=`<text x="${x(1)}" y="${y(60)-6}" fill="#ED7D31" font-size="${fs+3}" font-weight="800">소외</text>`;
  s+=`<text x="${L+4}" y="${T+fs}" fill="#9aa7b4" font-size="${fs}">신고가 근처</text>`;
- const cap=v=>Math.max(ph?3.5:4.5,Math.min(ph?10:14,Math.sqrt(v)*1.3));
+ const cap=v=>Math.max(ph?4:6,Math.min(ph?11:17,Math.sqrt(v)*1.5));
  const pts=rs.slice().sort((a,b)=>D.stocks[b.k].cap-D.stocks[a.k].cap);
  for(const h of pts){const S=D.stocks[h.k],c=MK[S.m][2];s+=`<circle class="dot" data-k="${h.k}" cx="${x(S.rs)}" cy="${y(S.px[7])}" r="${cap(S.cap)}" fill="${c}" fill-opacity=".85" stroke="#0f1419" stroke-width="1.5"/>`}
  /* 이름표: 시총 큰 순서로, 서로 안 겹치는 자리를 찾아 최대한 다 붙인다 */
  const tw=t=>[...t].reduce((a,ch)=>a+(ch.charCodeAt(0)>0x2e80?1:.62),0);
  const zb=(tx,ty,t,f,anc)=>{const w=tw(t)*f+6;const x0=anc==='end'?tx-w:tx;return {x0,x1:x0+w,y0:ty-f,y1:ty+4}};
- const boxes=[zb(x(99),y(0)+fs+4,'주도',fs+1,'end'),zb(x(99),y(15)+fs+4,'눌림',fs+1,'end'),zb(x(1),y(60)-6,'소외',fs+1,''),zb(L+4,T+fs,'신고가 근처',fs,'')];
+ const boxes=[zb(x(70)+8,y(15)-9,'주도',fs+3,''),zb(x(25)+8,y(40)-10,'눌림',fs+3,''),zb(x(1),y(60)-6,'소외',fs+3,''),zb(L+4,T+fs,'신고가 근처',fs,'')];
  const circ=pts.map(h=>{const S=D.stocks[h.k];return [x(S.rs),y(S.px[7]),cap(S.cap)]});
  const hitB=(a,b)=>a.x0<b.x1&&a.x1>b.x0&&a.y0<b.y1&&a.y1>b.y0;
  const hitC=(bx,[cx,cy,r])=>{const dx=cx-Math.max(bx.x0,Math.min(cx,bx.x1)),dy=cy-Math.max(bx.y0,Math.min(cy,bx.y1));return dx*dx+dy*dy<(r-1)*(r-1)};
  const DIR=[[0,-1],[1,0],[-1,0],[0,1],[.7,-.7],[-.7,-.7],[.7,.7],[-.7,.7]];
  const LC={us:'#9CC8EE',jp:'#FF8FA0',hk:'#FFD27A'};
  const BIG=ph?6:14;let lines='',texts='';
- pts.forEach((h,i)=>{const S=D.stocks[h.k],[cx,cy,r]=circ[i],big=i<BIG,f=big?fs:fs-3,mx=big?9:7;
+ pts.forEach((h,i)=>{const S=D.stocks[h.k],[cx,cy,r]=circ[i],big=i<BIG,f=big?fs:fs-(ph?2:3),mx=big?9:7;
   const nm=S.n.length>mx?S.n.slice(0,mx)+'…':S.n,w=tw(nm)*f+4,hh=f+3;let best=null;
   for(const far of [0,1,2]){DIR.forEach(([dx,dy],di)=>{const g=r+3+far*(ph?11:15);
     const bx0=cx+dx*g+(dx>0?0:dx<0?-w:-w/2)+(dx&&dy?0:0),by0=cy+dy*g+(dy>0?0:dy<0?-hh:-hh/2);
@@ -419,11 +423,12 @@ function drawScatter(){
   if(!best)return;const {bx}=best;boxes.push(bx);
   if(best.far){const tx=Math.max(bx.x0,Math.min(cx,bx.x1)),ty=Math.max(bx.y0,Math.min(cy,bx.y1)),d=Math.hypot(tx-cx,ty-cy)||1;
    lines+=`<line x1="${cx+(tx-cx)/d*r}" y1="${cy+(ty-cy)/d*r}" x2="${tx}" y2="${ty}" stroke="#7d8a97" stroke-width="1" pointer-events="none"/>`}
-  texts+=`<text x="${(bx.x0+bx.x1)/2}" y="${bx.y1-4}" fill="${LC[S.m]}" font-size="${f}" font-weight="${big?700:600}" text-anchor="middle" pointer-events="none" paint-order="stroke" stroke="#161d25" stroke-width="3">${esc(nm)}</text>`});
- s+=lines+texts;
- el.innerHTML=`<div class="chart-title">지금 주가 위치<small>점 크기 = 시총</small></div>${s}</svg>
- <div class="legend">${['us','jp','hk'].filter(m=>st.mkt==='all'||st.mkt===m).map(m=>`<span><i style="background:${MK[m][2]}"></i>${MK[m][0]}</span>`).join('')}</div>`;
+  texts+=`<text x="${(bx.x0+bx.x1)/2}" y="${bx.y1-4}" fill="${LC[S.m]}" font-size="${f}" font-weight="800" text-anchor="middle" pointer-events="none" paint-order="stroke" stroke="#161d25" stroke-width="3">${esc(nm)}</text>`});
+ s+=lines+texts+zt;
+ el.innerHTML=`<div class="chart-title">지금 주가 위치<small>점 크기 = 시총</small></div>${s}</svg>`;
+ $('#sclg').innerHTML=['us','jp','hk'].filter(m=>st.mkt==='all'||st.mkt===m).map(m=>`<button data-m="${m}" class="${st.off[m]?'off':''}"><i style="background:${MK[m][2]}"></i>${MK[m][0]}</button>`).join('');
 }
+$('#sclg').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.off[b.dataset.m]=!st.off[b.dataset.m];drawScatter()};
 $('#scatter').addEventListener('mousemove',e=>{const d=e.target.closest('.dot');
  $('#scatter').querySelectorAll('.dot.hl').forEach(x=>{x.classList.remove('hl');x.setAttribute('fill',x.dataset.f)});
  if(!d){hideTip();return}
