@@ -101,7 +101,7 @@ section+section{margin-top:56px}
 .heat .hd{height:32px;padding:0 16px;font-size:17px;font-weight:700;color:var(--sub)}
 .heat .pn{display:flex;flex-direction:column;justify-content:center;min-height:68px;padding:8px 16px;background:var(--card)}.heat .pn b{font-size:20px;font-weight:800;letter-spacing:-.02em}.heat .pn small{font-size:15.5px;color:var(--sub)}
 .heat .cell{display:flex;align-items:center;padding:0 16px;font-size:36px;font-weight:800;letter-spacing:-.02em;text-align:left}.heat .cell:hover{outline:2px solid var(--yel);outline-offset:-2px}.heat .cell.dim{opacity:.35}
-footer{margin-top:44px;font-size:15px;color:var(--mut);text-align:right}
+footer{margin-top:44px;font-size:15px;color:var(--mut);text-align:right}footer span{white-space:nowrap}
 
 /* 회사 상세 = 어닝사무라이 상세창(iframe) */
 .esd{position:fixed;inset:0;z-index:80;background:rgba(6,10,14,.82)}
@@ -357,7 +357,7 @@ function render1(){
  $('#heat').innerHTML=h;
 }
 $('#heat').onclick=e=>{const c=e.target.closest('.cell');if(!c)return;st.mkt=c.dataset.m;st.off={};st.pid=+c.dataset.p;if(st.smin<4)st.smin=4;renderAll();$('#s2').scrollIntoView()};
-$('#foot').textContent=`투자 권유 아님 · 숫자는 어닝사무라이(SEC·TDnet·stockanalysis·야후·나스닥·JPX) · ${D.today}`;
+$('#foot').innerHTML=`투자 권유 아님 · 숫자는 어닝사무라이(SEC·TDnet·stockanalysis·야후·나스닥·JPX) · <span>${D.today}</span>`;
 
 /* ── 종목 검색: 실적이 있는 미국·일본·홍콩 종목 전부(시총 큰 순). 고르면 상세창 ── */
 const sq=s=>s.toLowerCase().replace(/\s+/g,''),MX={u:'us',j:'jp',h:'hk'};
