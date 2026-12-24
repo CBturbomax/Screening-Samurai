@@ -111,6 +111,8 @@ def ko_name(k):
     mod = {"jp": companies, "us": companies_us, "hk": companies_hk}.get(mkt)
     if mod and code in getattr(mod, "NOTABLE", {}):
         return mod.NOTABLE[code][0]
+    if mod and code in getattr(mod, "NAMES", {}):          # 이름만 적어 둔 사전(홍콩 거래소 약칭 -> 한글)
+        return mod.NAMES[code]
     if k in NAMES_AI:
         return NAMES_AI[k]
     if mkt == "jp" and to_korean and JPNAME.get(k):
@@ -961,7 +963,7 @@ DESC_FIX = {
     "us:TSM": "반도체 위탁생산(파운드리) 세계 1위.",
     "us:UHS": "미국 종합병원·정신병원 운영.",
     "us:UTZ": "감자칩·프레첼 등 짭짤한 스낵.",
-    "us:VIA": "가정·상가에 전기·가스 소매 판매.",
+    "us:VIA": "도시·교통기관용 대중교통 배차·운행 소프트웨어.",
     "us:VRSN": ".com·.net 도메인 등록 관리(독점).",
     "us:WEX": "법인 주유카드와 기업 결제.",
     "us:WING": "치킨윙 체인. 대부분 가맹점.",
@@ -1125,6 +1127,13 @@ for m in ("us", "jp", "hk"):
         sc = round(.20 * G[k] + .15 * V[k] + .40 * R[k] + .10 * M[k] + .15 * P[k])
         STOCKS[k]["b"] = [sc, G[k], V[k], R[k], M[k], P[k], r1(v["g4"]), r1(v["om"]), r1(v["gr"])]
 
+# 살 만한 것 카드의 1년 주가 선: 주간 종가 53개(52주 전 ~ 최근 종가). 처음과 끝의 비율이 화면에 적는 1년 수익률(px[5])과 같다.
+# 그림용이라 그 사이 최저 0 · 최고 100 으로 맞춰 싣는다. 1년이 안 된 종목은 있는 주만.
+for k, S in STOCKS.items():
+    c = clean(WK[k][1][-53:]) if S.get("b") and WK.get(k) else []
+    if len(c) > 1 and max(c) > min(c):
+        S["w"] = [round(100 * (v - min(c)) / (max(c) - min(c))) for v in c]
+
 # 살 만한 것: 손으로 적은 '사야 하는 이유' 한 줄 (reasons.json)
 _RP = os.path.join(HERE, "reasons.json")
 if os.path.exists(_RP):
@@ -1171,9 +1180,15 @@ asof = max((f["px"][0] for f in F_ALL.values()), default=TODAY.isoformat())
 
 HITS_OUT = {pid: [dict(k=k, s=STAR_OF(r["sc"]), m="".join(r["m"]), t=r["t"], st=STAGE_KO.get(r["st"], r["st"]), sd=1 if r.get("seed") else 0)
                   for k, r in lst] for pid, lst in LIST.items()}
+# 위 검색칸이 찾는 종목: 실적이 있는 세 시장 종목 전부, 시총 큰 순. 한 줄 = 시장 첫 글자+코드|이름|영문 이름
+_nm = lambda t: " ".join((t or "").replace("|", " ").split())
+FIND = []
+for k in sorted(F_ALL, key=lambda k: -F_ALL[k]["cap"]):
+    ko, en = _nm(ko_name(k)), _nm((FC.get(k) or {}).get("name"))
+    FIND.append(k[0] + k[3:] + "|" + ko + ("|" + en if en and en != ko else ""))
 DATA = dict(asof=asof, today=TODAY.isoformat(), prev=prev_day, univ=UNIV, wprev=W_PREV, wprevd=W_PREV_DAY,
             patterns=[dict(id=p["id"], short=p["short"], name=p["name"], checks=p["checks"]) for p in PATTERNS],
-            hits=HITS_OUT, stocks=STOCKS)
+            hits=HITS_OUT, stocks=STOCKS, names="\n".join(FIND))
 with open(os.path.join(HERE, "template.html"), encoding="utf-8") as fp:
     tpl = fp.read()
 blob = json.dumps(DATA, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
