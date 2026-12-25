@@ -8,13 +8,16 @@ body{background:var(--bg);color:#fff;font:600 17px/1.4 '42dot Sans',sans-serif;l
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;letter-spacing:inherit}
 main{max-width:1736px;margin:0 auto;padding:26px var(--px) 50px}
 h1{font-size:36px;font-weight:800;letter-spacing:-.035em}
-.tabs{display:grid;grid-template-columns:repeat(5,1fr);margin:16px 0 22px;border:1px solid var(--edge)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);margin:16px 0 22px;border:1px solid var(--edge)}
 .tabs button{min-height:54px;padding:4px;border-right:1px solid var(--edge);font-size:19px;font-weight:700;color:var(--sub)}.tabs button:last-child{border:0}
 .tabs b{color:var(--yel);margin-right:8px}.tabs [aria-pressed=true]{background:#22303c;color:#fff;font-weight:800;box-shadow:inset 0 -3px 0 var(--yel)}
 .hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 28px;margin-bottom:12px}
 .hd p{font-size:20px;font-weight:700}.hd p em{font-style:normal;color:var(--yel)}
 .lg{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:17px;font-weight:700}.lg span{display:flex;align-items:center;gap:7px}.lg i{width:6px;height:17px}.lg u{text-decoration:none;color:var(--yel)}
-/* 이름 칩 */
+.nm{cursor:pointer}.nm:hover rect{fill:#FFCB05}.nm:hover text{fill:#0f1419}
+.zb{display:inline-flex;border:1px solid var(--edge);margin-bottom:12px}.zb button{height:44px;padding:0 24px;border-right:1px solid var(--edge);font-size:18px;font-weight:700;color:var(--sub)}.zb button:last-child{border:0}.zb [aria-pressed=true]{background:#22303c;color:#fff;box-shadow:inset 0 -3px 0 var(--yel)}
+.five{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 18px}.five h3{font-size:26px;font-weight:800;margin-bottom:6px}@media(max-width:1000px){.five{grid-template-columns:1fr}}
+
 .c{display:block;min-width:0;padding:0 5px 0 7px;border-left:5px solid var(--m);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;font-size:16px;font-weight:700;line-height:24px;cursor:pointer}
 .c:hover,.c:focus-visible{background:var(--yel)!important;color:#0f1419!important;outline:0}
 .c s{text-decoration:none;color:var(--yel);font-size:.78em;margin-left:4px}.c:hover s{color:inherit}
@@ -44,53 +47,55 @@ S.forEach((s,i)=>{s.i=i;s.s=short(s.n)});const ph=()=>innerWidth<=600;
 const mark=s=>s.q[2]===2?'<s>▲</s>':s.q[2]===0?'<s>○</s>':'';
 const chip=(s,st='')=>`<button class="c ${s.m}" data-i="${s.i}" style="${st}">${esc(s.s)}${mark(s)}</button>`;
 const byCap=(a,b)=>b.cap-a.cap,byRs=(a,b)=>b.rs-a.rs;
-/* 1 이름 막대 */
-function v1(){const n=ph()?5:10,w=100/n;let h=`<div class="his" style="grid-template-columns:repeat(${n},minmax(0,1fr))">`;
- for(let i=0;i<n;i++){const a=S.filter(s=>Math.min(n-1,Math.floor(s.rs/w))===i).sort((a,b)=>a.dd-b.dd);
-  h+=`<div class="col"><div class="n">${a.length}</div>${a.map(s=>chip(s,s.dd<=5?'background:#6b5a12':s.dd<=15?'background:#403a1c':s.dd<=30?'background:#24303b':'background:#18212a;color:#c3ced7')).join('')}<div class="ax">${i*w}~${(i+1)*w}</div></div>`}
- return h+'</div>'}
-/* 2 구역 지도 */
-function v2(){const X=ph()?[[70,101,'RS 70 이상'],[50,70,'50~70'],[0,50,'50 미만']]:[[85,101,'RS 85 이상'],[70,85,'70~85'],[50,70,'50~70'],[25,50,'25~50'],[0,25,'25 미만']];
- const Y=[[-1,5,'고점<br>−5% 안'],[5,15,'−5~<br>−15%'],[15,30,'−15~<br>−30%'],[30,101,'−30%<br>아래']];
- const inn=(s,x,y)=>s.rs>=x[0]&&s.rs<x[1]&&s.dd>y[0]&&s.dd<=y[1];
- const k=ph()?[2,1,1]:X.map((x,j)=>Math.max(1,Math.min(3,Math.round(Math.max(...Y.map(y=>S.filter(s=>inn(s,x,y)).length))/14))));
- let h=`<div class="map" style="grid-template-columns:${ph()?40:74}px ${k.map(v=>`minmax(0,${v}fr)`).join(' ')}"><div class="ax"></div>${X.map(x=>`<div class="ax">${x[2]}</div>`).join('')}`;
- for(const y of Y){h+=`<div class="ax">${y[2]}</div>`;X.forEach((x,j)=>{const a=S.filter(s=>inn(s,x,y)).sort(byCap);h+=`<div class="${x[0]>=70&&y[1]<=15?'hot':x[0]>=25&&y[0]>=15&&y[1]<=30?'mid':''}"><div class="in" style="grid-template-columns:repeat(${k[j]},minmax(0,1fr))">${a.map(s=>chip(s)).join('')}</div></div>`})}
- return h+'</div>'}
-/* 3 분야별 */
-function v3(){const Z=[['주도','RS 70 이상 · 고점 −15% 안',s=>s.rs>=70&&s.dd<=15],['강한 편','RS 50 이상',s=>s.rs>=50&&!(s.rs>=70&&s.dd<=15)],['약한 편','RS 25~50',s=>s.rs>=25&&s.rs<50],['소외','RS 25 미만',s=>s.rs<25]];
- let h='<div class="sec">'+D.g.map(g=>`<h3>${g}</h3>`).join('');
- Z.forEach((z,i)=>{h+=`<div class="bar" style="color:${['#FFCB05','#fff','#5B9BD5','#ED7D31'][i]}">${z[0]} ${S.filter(z[2]).length}<small>${z[1]}</small></div>`+D.g.map((g,j)=>`<div class="cell ${i?'':'hot'}">${S.filter(s=>s.q[0]===j&&z[2](s)).sort(byRs).map(s=>chip(s)).join('')}</div>`).join('')});return h+'</div>'}
-/* 4 타일 지도: 넓이=시총(차이를 눌러 줄임), 색=RS */
-function sq(items,x,y,w,h){const out=[];let a=items.slice(),tot=a.reduce((t,o)=>t+o.v,0),k=w*h/tot;
- while(a.length){const L=Math.min(w,h);let row=[],sum=0,best=1e9;
-  while(a.length){const v=a[0].v*k,ns=sum+v,r2=[...row,v],wr=Math.max(...r2.map(q=>Math.max(L*L*q/(ns*ns),ns*ns/(L*L*q))));if(row.length&&wr>best)break;best=wr;row.push(v);sum=ns;out.push({o:a.shift(),v})}
-  const t=sum/L;let p=0;for(const c of out.slice(-row.length)){const l=c.v/t;Object.assign(c,w>=h?{x,y:y+p,w:t,h:l}:{x:x+p,y,w:l,h:t});p+=l}
-  if(w>=h){x+=t;w-=t}else{y+=t;h-=t}}return out}
-const ramp=v=>{const P=[[0,[38,50,62]],[50,[52,78,102]],[70,[120,108,52]],[100,[255,203,5]]];for(let i=1;i<4;i++)if(v<=P[i][0]){const t=(v-P[i-1][0])/(P[i][0]-P[i-1][0]);return P[i-1][1].map((c,j)=>Math.round(c+(P[i][1][j]-c)*t))}return P[3][1]};
-function v4(){const W=$('#v').clientWidth,p=ph(),gs=D.g.map((g,j)=>{const a=S.filter(s=>s.q[0]===j).map(s=>({s,v:Math.pow(s.cap,.3)})).sort((a,b)=>b.v-a.v);return {g,a,v:a.reduce((t,o)=>t+o.v,0)}}),H=p?2300:Math.max(1000,W*.72),hd=p?22:28;let h='';
- const put=(g,x,y,w,hh)=>{h+=`<h3 style="left:${x}px;top:${y}px">${g.g}</h3>`;for(const t of sq(g.a,x,y+hd,w,hh-hd)){const s=t.o.s,c=ramp(s.rs),n=s.s,f=Math.max(p?9:11,Math.min(p?15:24,t.w/Math.min(n.length,n.includes(' ')||n.length>5?Math.ceil(n.length/2)+.6:n.length+.4)*.98,t.h/2.5));
-   h+=`<div class="t" data-i="${s.i}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px;background:rgb(${c});color:${s.rs>=78?'#0f1419':'#fff'};font-size:${f.toFixed(1)}px">${esc(n)}</div>`}};
- const T=gs.reduce((t,g)=>t+g.v,0);
- if(p){let y=0;for(const g of gs){const hh=H*g.v/T;put(g,0,y,W,hh-6);y+=hh}}
- else{let y=0;for(const r of [[1,3],[0,2,4]]){const rv=r.reduce((t,i)=>t+gs[i].v,0),hh=H*rv/T;let x=0;for(const i of r){const w=W*gs[i].v/rv;put(gs[i],x,y,w-8,hh-8);x+=w}y+=hh}}
- return `<div class="tm" style="height:${H}px">${h}</div>`}
-/* 5 지금 그림에서 이름만 추림 */
-function v5(){const p=ph(),W=p?380:1300,H=p?640:820,L=p?36:62,R=p?8:20,T=p?26:34,B=p?30:44,pw=W-L-R,hh=H-T-B,fs=p?11.5:18;
- const x=v=>L+Math.pow(v/100,1.3)*pw,y=d=>T+Math.pow(Math.min(80,d)/80,.62)*hh;let s=`<svg viewBox="0 0 ${W} ${H}"><rect x="${x(70)}" y="${T}" width="${x(100)-x(70)}" height="${y(15)-T}" fill="#FFCB05" opacity=".09"/>`;
- for(const g of [0,5,15,30,50,80])s+=`<line x1="${L}" x2="${W-R}" y1="${y(g)}" y2="${y(g)}" stroke="#2a3540"/><text x="${L-6}" y="${y(g)+5}" fill="#c5cdd6" font-size="${p?11:16}" text-anchor="end">${g?'−'+g:0}%</text>`;
- for(const g of [0,25,50,70,100])s+=`<text x="${x(g)}" y="${H-(p?10:15)}" fill="#c5cdd6" font-size="${p?11:16}" text-anchor="middle">${g}</text>`;
- const pts=S.slice().sort(byCap),bx=[];const hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];let dim='',on='',tx='',n=0;const max=p?22:60;
- for(const o of pts){const cx=x(o.rs),cy=y(o.dd),r=Math.max(p?2.5:4,Math.min(p?7:13,Math.sqrt(o.cap)*(p?.4:.8)));let ok=null;
-  if(n<max){const w=[...o.s].reduce((a,c)=>a+(c.charCodeAt(0)>0x2e80?1:.62),0)*fs*.95+4;for(const [ax,ay] of [[cx-w/2,cy-r-fs-3],[cx+r+3,cy-fs/2-1],[cx-r-3-w,cy-fs/2-1],[cx-w/2,cy+r+2]]){const b=[ax,ay,ax+w,ay+fs+2];if(b[0]>L&&b[2]<W&&b[1]>0&&b[3]<H-B&&!bx.some(q=>hit(q,b))){ok=b;break}}}
-  if(ok){n++;bx.push(ok,[cx-r,cy-r,cx+r,cy+r]);on+=`<circle data-i="${o.i}" cx="${cx}" cy="${cy}" r="${r}" fill="${HEX[o.m]}" stroke="#0f1419" stroke-width="1.5"/>`;tx+=`<text x="${(ok[0]+ok[2])/2}" y="${ok[3]-4}" fill="#fff" font-size="${fs}" text-anchor="middle" pointer-events="none" paint-order="stroke" stroke="#18212a" stroke-width="4">${esc(o.s)}</text>`}
-  else dim+=`<circle data-i="${o.i}" cx="${cx}" cy="${cy}" r="${p?2.5:4.5}" fill="${HEX[o.m]}" opacity=".38"/>`}
- return s+dim+on+tx+'</svg>'}
-const V=[['이름 막대','<em>오른쪽</em>일수록 주가 힘(RS)이 셈 · <em>위</em>·노란 칸일수록 고점 근처',v1,1],['구역 지도','<em>왼쪽 위</em>가 가장 센 자리 · 칸 안은 시총 큰 순',v2,1],['분야별','<em>위</em>부터 센 순서 · 칸 안은 RS 높은 순',v3,1],['타일 지도','<em>노랄수록</em> 주가 힘(RS)이 셈 · 클수록 큰 회사',v4,0],['지금 그림 정리','<em>오른쪽</em> = 주가 힘(RS)이 셈 · <em>위</em> = 고점 근처 · 이름은 큰 회사만',v5,2]];
-let cur=Math.max(0,(+location.hash.slice(1)||1)-1);
+
+const TW=(n,f)=>[...n].reduce((a,c)=>a+(c.charCodeAt(0)>0x2e80?.93:c===' '?.3:.62),0)*f;
+const LC={us:'#A9D0F2',jp:'#FF9AAA',hk:'#FFD68A'};
+const hit=(a,b)=>a[0]<b[2]&&a[2]>b[0]&&a[1]<b[3]&&a[3]>b[1];
+/* 이름을 점 대신 그 자리에 놓는다. 눈금은 순위 간격(고르게 퍼지도록), 겹치면 가장 가까운 빈자리 */
+function names(list,W,H,F,ph){const L=ph?34:58,R=6,T=6,B=ph?24:34,n=list.length;let sh=[];
+ const rx=list.slice().sort((a,b)=>a.rs-b.rs||b.dd-a.dd),ry=list.slice().sort((a,b)=>a.dd-b.dd||b.rs-a.rs),X=new Map(rx.map((s,i)=>[s,i/(n-1)])),Y=new Map(ry.map((s,i)=>[s,i/(n-1)]));
+ const at=(arr,f,v)=>{const i=arr.findIndex(s=>f(s)>=v);return i<0?1:i/(n-1)},px=u=>L+40+u*(W-L-R-80),py=u=>T+14+u*(H-T-B-28);
+ let s=`<svg viewBox="0 0 ${W} ${H}">`,lx=px(at(rx,o=>o.rs,70)),ly=py(at(ry,o=>o.dd,15.01));
+ s+=`<rect x="${lx}" y="${T}" width="${W-R-lx}" height="${ly-T}" fill="#FFCB05" opacity=".1"/>`;
+ let last=-99;for(const g of [5,10,15,20,30,40,60]){const y=py(at(ry,o=>o.dd,g+.01));if(y-last<20||y>H-B-8)continue;last=y;s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#2a3540"/><text x="${L-5}" y="${y+5}" fill="#c5cdd6" font-size="${ph?11:16}" text-anchor="end">−${g}%</text>`}
+ last=-99;for(const g of [10,25,50,70,85,95]){const x=px(at(rx,o=>o.rs,g));if(x-last<30)continue;last=x;s+=`<line x1="${x}" x2="${x}" y1="${T}" y2="${H-B}" stroke="#2a3540"/><text x="${x}" y="${H-7}" fill="#c5cdd6" font-size="${ph?11:16}" text-anchor="middle">${g}</text>`}
+ const off=[];for(let i=-60;i<=60;i++)for(let j=-60;j<=60;j++)off.push([i*W/160,j*H/160]);off.sort((a,b)=>Math.hypot(...a)-Math.hypot(...b));
+ const box=[];for(const o of list.slice().sort(byCap)){const f=o.cap>=300?F[0]:o.cap>=60?F[1]:F[2],w=TW(o.s,f)+(ph?5:9),h=f*1.22,cx=px(X.get(o)),cy=py(Y.get(o));
+  for(const [dx,dy] of off){const b=[cx+dx-w/2,cy+dy-h/2,cx+dx+w/2,cy+dy+h/2];if(b[0]<L||b[2]>W-R||b[1]<T||b[3]>H-B||box.some(q=>hit(b,q)))continue;box.push(b);sh.push(Math.hypot(dx/W,dy/H));
+   s+=`<g data-i="${o.i}" class="nm"><rect x="${b[0]}" y="${b[1]}" width="${w}" height="${h}" fill="transparent"/><text x="${cx+dx}" y="${b[3]-h*.24}" text-anchor="middle" font-size="${f}" fill="${LC[o.m]}">${esc(o.s)}</text></g>`;break}}
+ window.SH=(window.SH||[]).concat(sh);return s+'</svg>'}
+/* 1 확대되는 그림 */
+let Z=[0,1,0,1];const FULL=[0,1,0,1],ux=v=>Math.pow(v/100,1.3),uy=d=>Math.pow(Math.min(80,d)/80,.62);
+const ZN=[['전체',FULL],['주도',[ux(68),1.02,-.03,uy(16)]],['눌림',[ux(25),1.02,uy(14),uy(41)]],['소외',[-.02,ux(30),uy(18),1.03]]];
+function v1(){const p=ph(),W=p?380:1400,H=p?620:860,L=p?36:62,R=p?8:20,T=p?20:34,B=p?26:40,pw=W-L-R,hh=H-T-B,k=1/Math.min(Z[1]-Z[0],Z[3]-Z[2]),fs=p?12:17;
+ const X=u=>L+(u-Z[0])/(Z[1]-Z[0])*pw,Y=u=>T+(u-Z[2])/(Z[3]-Z[2])*hh;
+ let s=`<svg id="zs" viewBox="0 0 ${W} ${H}" style="touch-action:pan-y;user-select:none"><defs><clipPath id="cp"><rect x="${L}" y="${T-16}" width="${pw+R}" height="${hh+16}"/></clipPath></defs><g clip-path="url(#cp)"><rect x="${X(ux(70))}" y="${Y(0)}" width="${X(1)-X(ux(70))}" height="${Y(uy(15))-Y(0)}" fill="#FFCB05" opacity=".09"/></g>`;
+ let la=-99;for(const g of [0,2,5,10,15,20,30,40,50,60,80]){const y=Y(uy(g));if(y<T-1||y>H-B+1||y-la<(p?34:44))continue;la=y;s+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="#2a3540"/><text x="${L-6}" y="${y+5}" fill="#c5cdd6" font-size="${p?11:16}" text-anchor="end">${g?'−'+g:0}%</text>`}
+ la=-99;for(let g=0;g<=100;g+=5){const x=X(ux(g));if(x<L-1||x>W-R+1||x-la<(p?44:80))continue;la=x;s+=`<text x="${x}" y="${H-10}" fill="#c5cdd6" font-size="${p?11:16}" text-anchor="middle">${g}</text>`}
+ const pts=S.map(o=>({o,x:X(ux(o.rs)),y:Y(uy(o.dd)),r:Math.max(p?2.5:4,Math.min(p?7:14,Math.sqrt(o.cap)*(p?.4:.75)))*Math.min(1.5,Math.sqrt(k))})).filter(q=>q.x>=L-2&&q.x<=W-R+4&&q.y>=T-3&&q.y<=H-B+3).sort((a,b)=>b.o.cap-a.o.cap);
+ const bx=[];let dim='',on='',tx='';const cb=q=>[q.x-q.r*.8,q.y-q.r*.8,q.x+q.r*.8,q.y+q.r*.8];
+ for(const q of pts){const w=TW(q.o.s,fs)+4,h=fs+3,{x,y,r}=q;let ok=null;
+  for(const [ax,ay] of [[x-w/2,y-r-h],[x+r+3,y-h/2],[x-r-3-w,y-h/2],[x-w/2,y+r+1]]){const b=[ax,ay,ax+w,ay+h];if(b[0]<L||b[2]>W||b[1]<1||b[3]>H-B+2||bx.some(z=>hit(z,b))||pts.some(z=>z!==q&&z.r>(p?3:6)&&hit(cb(z),b)))continue;ok=b;break}
+  if(ok){bx.push(ok);on+=`<circle data-i="${q.o.i}" cx="${x}" cy="${y}" r="${r}" fill="${HEX[q.o.m]}" stroke="#0f1419" stroke-width="1.5"/>`;tx+=`<text x="${(ok[0]+ok[2])/2}" y="${ok[3]-4}" font-size="${fs}" fill="${LC[q.o.m]}" text-anchor="middle" pointer-events="none" paint-order="stroke" stroke="#18212a" stroke-width="4">${esc(q.o.s)}</text>`}
+  else dim+=`<circle data-i="${q.o.i}" cx="${x}" cy="${y}" r="${Math.min(r,p?3:6)}" fill="${HEX[q.o.m]}" opacity=".5"/>`}
+ window.ZI={W,H,L,T,pw,hh,seen:pts.length,named:bx.length};
+ return `<div class="zb">${ZN.map((z,i)=>`<button data-z="${i}" aria-pressed="${z[1].every((v,j)=>v===Z[j])}">${z[0]}</button>`).join('')}</div>${s}${dim}${on}${tx}<rect id="sel" fill="#FFCB05" fill-opacity=".15" stroke="#FFCB05" pointer-events="none"/></svg>`}
+function v2(){const p=ph();return p?names(S,380,2500,[13,11,10],true):names(S,1500,1500,[23,17.5,14.5],false)}
+function v3(){const p=ph();return `<div class="five">${D.g.map((g,j)=>{const a=S.filter(s=>s.q[0]===j);return `<div><h3>${g}</h3>${p?names(a,380,640,[16,13,11.5],true):names(a,820,720,[24,18.5,16],false)}</div>`}).join('')}</div>`}
+const V=[['확대되는 그림','<em>오른쪽</em> = 주가 힘(RS)이 셈 · <em>위</em> = 고점 근처',v1,2],['이름 지도','<em>오른쪽</em> = 주가 힘(RS)이 셈 · <em>위</em> = 고점 근처 · 큰 글씨 = 큰 회사',v2,2],['분야별 이름 지도','<em>오른쪽</em> = 주가 힘(RS)이 셈 · <em>위</em> = 고점 근처 · 큰 글씨 = 큰 회사',v3,2]];
+let cur=Math.min(2,Math.max(0,(+location.hash.slice(1)||1)-1));
 function draw(){$('#tabs').innerHTML=V.map((v,i)=>`<button aria-pressed="${i===cur}" data-t="${i}"><b>${i+1}</b>${v[0]}</button>`).join('');$('#how').innerHTML=V[cur][1];
- $('#lg').innerHTML=V[cur][3]?Object.keys(MN).map(m=>`<span><i style="background:${HEX[m]}"></i>${MN[m]}</span>`).join('')+(V[cur][3]===1?'<span><u>○</u>앞으로 성장</span><span><u>▲</u>주가가 먼저</span>':''):'';$('#v').innerHTML=V[cur][2]()}
+ $('#lg').innerHTML=Object.keys(MN).map(m=>`<span><i style="background:${HEX[m]}"></i>${MN[m]}</span>`).join('');$('#v').innerHTML=V[cur][2]()}
 $('#tabs').onclick=e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.t;history.replaceState(null,'','#'+(cur+1));draw()}};
+/* 확대: 끌면 그 네모만, 빈 곳을 누르면 그 자리를 2배, 두 번 누르면 전체 */
+let dr=null,lastUp=0;const cl=z=>{const f=(a,b)=>{const w=Math.min(1.06,b-a),s=Math.max(-.03,Math.min(1.03-w,a));return [s,s+w]};return [...f(z[0],z[1]),...f(z[2],z[3])]};const pt=e=>{const r=$('#zs').getBoundingClientRect(),I=window.ZI;return [(e.clientX-r.left)/r.width*I.W,(e.clientY-r.top)/r.height*I.H]},un=([x,y])=>{const I=window.ZI;return [Z[0]+(x-I.L)/I.pw*(Z[1]-Z[0]),Z[2]+(y-I.T)/I.hh*(Z[3]-Z[2])]};
+$('#v').addEventListener('pointerdown',e=>{if(e.target.closest('#zs'))dr={a:pt(e),dot:!!e.target.closest('[data-i]'),m:e.pointerType==='mouse'}});
+addEventListener('pointermove',e=>{if(!dr||!dr.m||!$('#zs'))return;const b=pt(e);dr.b=b;const q=$('#sel');q.setAttribute('x',Math.min(dr.a[0],b[0]));q.setAttribute('y',Math.min(dr.a[1],b[1]));q.setAttribute('width',Math.abs(b[0]-dr.a[0]));q.setAttribute('height',Math.abs(b[1]-dr.a[1]))});
+addEventListener('pointercancel',()=>dr=null);
+addEventListener('pointerup',e=>{if(!dr||!$('#zs'))return;const d=dr,b=pt(e);dr=null;const mx=Math.abs(b[0]-d.a[0]),my=Math.abs(b[1]-d.a[1]),tw=mx<8&&my<8&&e.timeStamp-lastUp<350;lastUp=mx<8&&my<8?e.timeStamp:0;if(tw){Z=FULL;draw();return}
+ if(d.m&&mx>25&&my>25){const p=un([Math.min(d.a[0],b[0]),Math.min(d.a[1],b[1])]),q=un([Math.max(d.a[0],b[0]),Math.max(d.a[1],b[1])]);if(q[0]-p[0]>.03&&q[1]-p[1]>.03)Z=[p[0],q[0],p[1],q[1]];tip.style.display='none';draw()}
+ else if(!d.dot&&mx<8&&my<8&&Z[1]-Z[0]>.12){const c=un(b),w=(Z[1]-Z[0])/4,h=(Z[3]-Z[2])/4;Z=cl([c[0]-w,c[0]+w,c[1]-h,c[1]+h]);draw()}else draw()});
+$('#v').addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(b){Z=ZN[b.dataset.z][1];draw()}});
 const tip=$('#tip'),P=v=>v==null?'–':(v<0?'−':'+')+Math.round(Math.abs(v))+'%';
 $('#v').onmousemove=$('#v').onclick=e=>{const t=e.target.closest('[data-i]');if(!t){tip.style.display='none';return}const s=S[t.dataset.i],q=s.q;tip.innerHTML=`<b>${esc(s.n)}</b> ${s.c} · ${MN[s.m]}<br>${esc(q[1]||'새 후보')}<br>매출 ${P(q[3])} · 영업이익률 ${q[4]==null?'–':Math.round(q[4])+'%'} · 내년 매출 ${P(q[5])}<br>고점 대비 ${s.dd?'−'+Math.round(s.dd)+'%':'신고가'} · RS ${s.rs}`;tip.style.display='block';tip.style.left=Math.max(8,Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8))+'px';tip.style.top=(e.clientY+16+tip.offsetHeight>innerHeight?e.clientY-tip.offsetHeight-10:e.clientY+16)+'px'};
 $('#v').onmouseleave=()=>tip.style.display='none';let w0=innerWidth;addEventListener('resize',()=>{if(innerWidth!==w0){w0=innerWidth;draw()}});draw();document.fonts.ready.then(draw);
