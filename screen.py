@@ -732,17 +732,65 @@ for pid, lst in HITS.items():
             if not r.get("seed"):
                 cnt[m] = cnt.get(m, 0) + 1
     LIST[pid] = keep
-KEYS = sorted({k for lst in LIST.values() for k, _ in lst})
+
+# ───────────────────────── 좋은 회사 한눈에 ─────────────────────────
+# 명단(quality.json — 해자·과점이 뚜렷한 회사)에서 성장이 살아 있는 곳만 매일 다시 고른다. 패턴·별과는 따로 논다.
+#   지금 성장 = 최근 분기 매출 +10% 이상(또는 4분기 평균 +9% 이상이고 최근 +5% 이상)
+#   앞으로 성장 = 지금은 못 미쳐도 내년 매출 추정 +10% 이상(매출이 3% 넘게 줄고 있으면 +15% 이상)
+# 명단에 없어도 고성장·고마진(4분기 평균·최근 매출 +15%, 영업이익률 20%, RS 60)이면 '새 후보'로 자동 추가한다.
+ADJ = {}
+if os.path.exists(os.path.join(HERE, "adjust.json")):
+    with open(os.path.join(HERE, "adjust.json"), encoding="utf-8") as fp:
+        ADJ = json.load(fp)
+with open(os.path.join(HERE, "quality.json"), encoding="utf-8") as fp:
+    _Q = json.load(fp)
+Q_BAN = set(_Q.get("제외", []))
+GROUPS = [g for g, v in _Q.items() if isinstance(v, dict)]
+Q_LIST = {k: (GROUPS.index(g), why) for g in GROUPS for k, why in _Q[g].items()}
+Q_CAP = {"us": 4.0, "jp": 1.0, "hk": 2.0}
+Q_SKIP = re.compile("Energy|Basic Mater|Utilities|Real Estate|Financ|銀行|証券|保険|金融|不動産|鉱業|石油|鉄鋼|非鉄|海運|電力|ガス|パルプ|水産")
+
+
+def growing(f):
+    """1 = 지금 성장, 0 = 앞으로 성장, None = 둘 다 아님."""
+    c4, cy, nx = clean(last(f["yo"], 4)), f["yo"][-1], f["g_rev"]
+    if f["stale"] or cy is None or not c4:
+        return None
+    if cy >= 10 or (cy >= 5 and statistics.mean(c4) >= 9):
+        return 1
+    return 0 if nx is not None and nx >= (10 if cy >= -3 else 15) else None
+
+
+def auto_group(k, f):
+    """새 후보의 분야: 반도체·인프라 → 0, 플랫폼·소프트웨어 → 1, 제약·의료 → 2, 소비재 → 3, 나머지 → 4."""
+    if ai_tag(k) in ("반도체", "인프라"):
+        return 0
+    if re.search("Health|医薬|精密", f["sect"]):
+        return 2
+    if consumer(f):
+        return 3
+    return 1 if re.search("Tech|Communication|情報|サービス", f["sect"]) else 4
+
+
+GOOD = {}
+for k, f in F_ALL.items():
+    now = growing(f)
+    if now is None or f.get("rs") is None or f["px"][7] is None:
+        continue
+    if k in Q_LIST:
+        GOOD[k] = [*Q_LIST[k], now]
+        continue
+    c4, m4 = clean(last(f["yo"], 4)), clean(last(f["om"], 4))
+    if (k not in Q_BAN and not Q_SKIP.search(f["sect"]) and len(c4) == 4 and len(m4) >= 3 and f["cap"] >= Q_CAP[f["mkt"]]
+            and f["rs"] >= 60 and c4[-1] >= 15 and statistics.mean(c4) >= 15 and max(c4) < 200 and statistics.median(m4) >= 20
+            and k not in (ADJ.get("인수") or {})):
+        GOOD[k] = [auto_group(k, f), "", now]
+KEYS = sorted({k for lst in LIST.values() for k, _ in lst} | set(GOOD))
 snap = {}
 for pid, lst in LIST.items():
     for k, r in lst:
         cur = snap.get(k, "000000")
         snap[k] = cur[:pid - 1] + str(STAR_OF(r["sc"])) + cur[pid:]
-older = sorted(d for d in HIST if d <= (TODAY - timedelta(days=6)).isoformat())
-prev = HIST.get(older[-1]) if older else None
-prev_day = older[-1] if older else None
-if prev and not all(len(v) == 6 and v.isdigit() for v in prev.values()):   # 예전 형식 기록은 비교하지 않는다
-    prev, prev_day = None, None
 HIST[TODAY.isoformat()] = snap
 HIST = {d: HIST[d] for d in sorted(HIST)[-120:]}
 os.makedirs(os.path.dirname(HIST_P), exist_ok=True)
@@ -1007,8 +1055,9 @@ if True:
             cur=f["cur"], pc=f["fc"].get("curPrice") or "",
             px=[f["px"][0], f["px"][1]] + [r1(v) for v in f["px"][2:8]],
             rs=f.get("rs"), spot=spot(f), ai=ai_tag(k), per=r1(f["per"]), pbr=r1(f["pbr"], 2), nx=NEXT.get(k, "")[:10] if NEXT.get(k, "9999") != "9999" else "",
-            pv=(prev or {}).get(k, "000000") if prev is not None else None,
-            tr=traits(f), sd=sorted(SEED_P.get(k, ())))
+            tr=traits(f))
+        if k in GOOD:                                      # [분야 번호, 왜 좋은 회사, 지금 성장 1/앞으로 0, 최근 분기 매출 YoY, 영업이익률, 내년 매출 증가율]
+            STOCKS[k]["q"] = GOOD[k] + [r1(f["yo"][-1]), r1(f["om"][-1]), r1(f["g_rev"])]
 
 # ── 살 만한 것: 시장 안에서 상대 비교한 매력도(0~100) ──
 # 별 4개 이상 패턴이 하나라도 있고, 이익이 나고(PER 이 있고), 최근 매출이 늘고 있는 종목만 줄 세운다.
@@ -1053,10 +1102,6 @@ def m_and_a(k, f):
     return None, lag
 
 
-ADJ = {}
-if os.path.exists(os.path.join(HERE, "adjust.json")):
-    with open(os.path.join(HERE, "adjust.json"), encoding="utf-8") as fp:
-        ADJ = json.load(fp)
 
 
 def pctl(vals, hi=True):
@@ -1178,16 +1223,15 @@ with open(W_P, "w", encoding="utf-8") as fp:
 UNIV = {m: sum(1 for f in F_ALL.values() if f["mkt"] == m) for m in ("us", "jp", "hk")}
 asof = max((f["px"][0] for f in F_ALL.values()), default=TODAY.isoformat())
 
-HITS_OUT = {pid: [dict(k=k, s=STAR_OF(r["sc"]), m="".join(r["m"]), t=r["t"], st=STAGE_KO.get(r["st"], r["st"]), sd=1 if r.get("seed") else 0)
-                  for k, r in lst] for pid, lst in LIST.items()}
+HITS_OUT = {pid: [dict(k=k, s=STAR_OF(r["sc"])) for k, r in lst] for pid, lst in LIST.items()}
 # 위 검색칸이 찾는 종목: 실적이 있는 세 시장 종목 전부, 시총 큰 순. 한 줄 = 시장 첫 글자+코드|이름|영문 이름
 _nm = lambda t: " ".join((t or "").replace("|", " ").split())
 FIND = []
 for k in sorted(F_ALL, key=lambda k: -F_ALL[k]["cap"]):
     ko, en = _nm(ko_name(k)), _nm((FC.get(k) or {}).get("name"))
     FIND.append(k[0] + k[3:] + "|" + ko + ("|" + en if en and en != ko else ""))
-DATA = dict(asof=asof, today=TODAY.isoformat(), prev=prev_day, univ=UNIV, wprev=W_PREV, wprevd=W_PREV_DAY,
-            patterns=[dict(id=p["id"], short=p["short"], name=p["name"], checks=p["checks"]) for p in PATTERNS],
+DATA = dict(asof=asof, today=TODAY.isoformat(), groups=GROUPS, wprev=W_PREV, wprevd=W_PREV_DAY,
+            patterns=[dict(id=p["id"], short=p["short"]) for p in PATTERNS],
             hits=HITS_OUT, stocks=STOCKS, names="\n".join(FIND))
 with open(os.path.join(HERE, "template.html"), encoding="utf-8") as fp:
     tpl = fp.read()
@@ -1197,6 +1241,8 @@ with open(os.path.join(HERE, "index.html"), "w", encoding="utf-8") as fp:
     fp.write(html)
 from collections import Counter
 print("대상", UNIV, "· 화면 종목", len(STOCKS), "· index.html", len(html) // 1024, "KB")
+print("좋은 회사", len(GOOD), {g: sum(1 for v in GOOD.values() if v[0] == i) for i, g in enumerate(GROUPS)},
+      "· 새 후보", [ko_name(k) for k, v in GOOD.items() if not v[1]])
+print("명단에서 쉬는 곳", [ko_name(k) for k in Q_LIST if k not in GOOD])
 for p in PATTERNS:
-    lst = HITS_OUT[p["id"]]
-    print(f"  {p['id']} {p['short']:<6} 자료 {sum(x['sd'] for x in lst):>3} · 새 후보 {sum(1 - x['sd'] for x in lst):>3} · 별", dict(sorted(Counter(x['s'] for x in lst).items(), reverse=True)))
+    print(f"  {p['id']} {p['short']:<6}", dict(sorted(Counter(x["s"] for x in HITS_OUT[p["id"]]).items(), reverse=True)))

@@ -1,7 +1,7 @@
 # Screening Samurai
 
 쇼군 허브의 사무라이. 어닝사무라이(CBturbomax/Earning-Samurai-Calendar)의 `data/` 를 읽어
-여섯 패턴 스크리닝 페이지 `index.html` 하나를 만든다. 설명은 README.md.
+스크리닝 페이지 `index.html` 하나(살 만한 것 · 좋은 회사 한눈에)를 만든다. 설명은 README.md.
 
 - `index.html` 은 직접 고치지 않는다 — `screen.py` 가 `template.html` 로 덮어쓴다.
 - 화면 틀(머리·검색칸·메뉴·이어진 단추·각진 카드)은 어닝사무라이·수출사무라이와 같은 값이다(`template.html` 맨 위 CSS).
