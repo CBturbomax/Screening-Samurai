@@ -80,7 +80,7 @@ section+section{margin-top:56px}
 .dot{cursor:pointer}
 /* 범례는 카드 밖 아래 가운데 (2026-12-22 사용자 지정). 누르면 그 시장 점이 꺼지고 켜짐 */
 .legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 28px;margin:16px 0 26px}
-.legend button{display:flex;align-items:center;gap:10px;padding:6px 2px;font-size:21px;font-weight:800}.legend button.off{opacity:.38}.legend i{width:16px;height:16px;border-radius:50%}.legend .ho{background:none!important;border:3px solid #c3ced7}.legend .gap{width:1px;margin:6px 0;background:var(--edge)}
+.legend button{display:flex;align-items:center;gap:10px;padding:6px 2px;font-size:21px;font-weight:800}.legend button.off{opacity:.38}.legend i{width:16px;height:16px;border-radius:50%}.legend .ho{background:none!important;border:3px solid #c3ced7}.legend .tri{border-radius:0;background:#c3ced7;clip-path:polygon(50% 0,100% 100%,0 100%)}.legend .gap{width:1px;margin:6px 0;background:var(--edge)}
 .tip{position:fixed;z-index:50;display:none;max-width:320px;padding:10px 14px;background:#0b0f13;border:1px solid var(--yel);font-size:16px;line-height:1.5;pointer-events:none}.tip b{color:var(--yel)}
 .more{display:block;width:100%;height:54px;border:1px solid var(--edge);font-size:18px;font-weight:700;color:var(--sub)}.more:hover{color:#fff}
 #tbl{margin-top:20px}
@@ -197,10 +197,10 @@ const tip=$('#tip');
 function showTip(e,h){tip.innerHTML=h;tip.style.display='block';const x=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8),y=e.clientY+16+tip.offsetHeight>innerHeight?e.clientY-tip.offsetHeight-10:e.clientY+16;tip.style.left=x+'px';tip.style.top=y+'px'}
 function hideTip(){tip.style.display='none'}
 const okM=k=>(st.mkt==='all'||k.startsWith(st.mkt+':'))&&(st.ai==='all'||(st.ai==='ai')===!!D.stocks[k].ai);
-/* 좋은 회사: S.q = [분야 번호, 왜 좋은 회사, 지금 성장 1 · 앞으로 0, 매출 YoY, 영업이익률, 내년 매출] */
+/* 좋은 회사: S.q = [분야 번호, 왜 좋은 회사, 지금 성장 1 · 앞으로 0 · 주가가 먼저 2, 매출 YoY, 영업이익률, 내년 매출] */
 const GOOD=Object.keys(D.stocks).filter(k=>D.stocks[k].q);
 const inG=g=>GOOD.filter(k=>g==='all'||D.stocks[k].q[0]===+g);
-const good=()=>inG(st.g).filter(k=>!st.off[D.stocks[k].m]&&!st.off[D.stocks[k].q[2]?'now':'next']);
+const good=()=>inG(st.g).filter(k=>!st.off[D.stocks[k].m]&&!st.off[['next','now','wake'][D.stocks[k].q[2]]]);
 /* 종목마다 별이 가장 많은 패턴 */
 const BEST={};D.patterns.forEach(p=>D.hits[p.id].forEach(h=>{if(!BEST[h.k]||BEST[h.k].s<h.s)BEST[h.k]={...h,pid:p.id}}));
 
@@ -257,6 +257,7 @@ function drawScatter(){
  const pts=ks.slice().sort((a,b)=>D.stocks[b].cap-D.stocks[a].cap);
  const circ=pts.map(k=>{const S=D.stocks[k];return [x(S.rs),y(S.px[7]),cap(S.cap)]});
  pts.forEach((k,i)=>{const S=D.stocks[k],[cx,cy,r]=circ[i],c=MK[S.m][1];
+  if(S.q[2]===2){const a=r*1.25;s+=`<path class="dot" data-k="${k}" d="M${cx},${cy-a}L${cx+a},${cy+a*.8}H${cx-a}Z" fill="${c}" fill-opacity=".85" stroke="#0f1419" stroke-width="1.5" stroke-linejoin="round"/>`;return}
   s+=`<circle class="dot" data-k="${k}" cx="${cx}" cy="${cy}" r="${r}" ${S.q[2]?`fill="${c}" fill-opacity=".85" stroke="#0f1419" stroke-width="1.5"`:`fill="#18212a" stroke="${c}" stroke-width="${ph?2:3}"`}/>`});
  /* 이름표: 시총 큰 순서로, 서로 안 겹치는 자리를 찾아 최대한 다 붙인다 */
  const hitB=(a,b)=>a.x0<b.x1&&a.x1>b.x0&&a.y0<b.y1&&a.y1>b.y0;
@@ -278,9 +279,9 @@ function drawScatter(){
    lines+=`<line x1="${cx+(tx-cx)/d*r}" y1="${cy+(ty-cy)/d*r}" x2="${tx}" y2="${ty}" stroke="#7d8a97" stroke-width="1" pointer-events="none"/>`}
   texts+=`<text class="lb" x="${(bx.x0+bx.x1)/2}" y="${bx.y1-3}" fill="${LC[S.m]}" font-size="${f}" font-weight="800" text-anchor="middle" pointer-events="none" paint-order="stroke" stroke="#18212a" stroke-width="3">${esc(nm)}</text>`});
  el.innerHTML=`<div class="chart-title">지금 주가 위치<small>점 크기 = 시총</small></div>${s}${lines}${texts}${zt}</svg>`;
- $('#gnote').textContent='해자·과점 + 성장 · 재평가주 제외';
+ $('#gnote').textContent='해자·과점 회사 중 성장하거나 주가가 도는 곳';
  const lg=(v,i,t)=>`<button type="button" data-v="${v}" aria-pressed="${!st.off[v]}" class="${st.off[v]?'off':''}">${i}${t}</button>`;
- $('#sclg').innerHTML=MS.map(m=>lg(m,`<i style="background:${MK[m][1]}"></i>`,MK[m][0])).join('')+'<span class="gap"></span>'+lg('now','<i style="background:#c3ced7"></i>','지금 성장')+lg('next','<i class="ho"></i>','앞으로 성장');
+ $('#sclg').innerHTML=MS.map(m=>lg(m,`<i style="background:${MK[m][1]}"></i>`,MK[m][0])).join('')+'<span class="gap"></span>'+lg('now','<i style="background:#c3ced7"></i>','지금 성장')+lg('next','<i class="ho"></i>','앞으로 성장')+lg('wake','<i class="tri"></i>','주가가 먼저');
 }
 $('#sclg').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.off[b.dataset.v]=!st.off[b.dataset.v];drawScatter();render3();fit()};
 $('#scatter').addEventListener('mousemove',e=>{const d=e.target.closest('.dot');

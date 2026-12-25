@@ -660,6 +660,9 @@ for mkt in ("us", "jp", "hk"):
     sc.sort()
     for i, (_, k) in enumerate(sc):
         F_ALL[k]["rs"] = int(1 + 98 * i / max(1, len(sc) - 1))
+    r3 = sorted((f["px"][3], k) for k, f in F_ALL.items() if f["mkt"] == mkt and f["px"][3] is not None)
+    for i, (_, k) in enumerate(r3):                        # 최근 3개월만 본 상대강도 — 바닥에서 막 도는 종목은 RS 보다 이게 먼저 오른다
+        F_ALL[k]["rs3"] = int(1 + 98 * i / max(1, len(r3) - 1))
 
 for k, f in F_ALL.items():
     for pid, r in screen(f, SEED_P.get(k, ())).items():
@@ -737,6 +740,7 @@ for pid, lst in HITS.items():
 # 명단(quality.json — 해자·과점이 뚜렷한 회사)에서 성장이 살아 있는 곳만 매일 다시 고른다. 패턴·별과는 따로 논다.
 #   지금 성장 = 최근 분기 매출 +10% 이상(또는 4분기 평균 +9% 이상이고 최근 +5% 이상)
 #   앞으로 성장 = 지금은 못 미쳐도 내년 매출 추정 +10% 이상(매출이 3% 넘게 줄고 있으면 +15% 이상)
+#   주가가 먼저 = 성장은 아직인데 시장이 다시 보기 시작한 곳(명단에 있는 회사만). RS 50 이상이거나, 최근 3개월 주가가 오르면서 시장 상위 40%
 # 명단에 없어도 고성장·고마진(4분기 평균·최근 매출 +15%, 영업이익률 20%, RS 60)이면 '새 후보'로 자동 추가한다.
 ADJ = {}
 if os.path.exists(os.path.join(HERE, "adjust.json")):
@@ -761,6 +765,11 @@ def growing(f):
     return 0 if nx is not None and nx >= (10 if cy >= -3 else 15) else None
 
 
+def waking(f):
+    """성장이 없어도 주가가 되고 있거나 막 돌아서는 중인가."""
+    return not f["stale"] and (f["rs"] >= 50 or ((f["px"][3] or 0) > 0 and f.get("rs3", 0) >= 60))
+
+
 def auto_group(k, f):
     """새 후보의 분야: 반도체·인프라 → 0, 플랫폼·소프트웨어 → 1, 제약·의료 → 2, 소비재 → 3, 나머지 → 4."""
     if ai_tag(k) in ("반도체", "인프라"):
@@ -774,8 +783,12 @@ def auto_group(k, f):
 
 GOOD = {}
 for k, f in F_ALL.items():
+    if f.get("rs") is None or f["px"][7] is None:
+        continue
     now = growing(f)
-    if now is None or f.get("rs") is None or f["px"][7] is None:
+    if now is None and k in Q_LIST and waking(f):
+        now = 2
+    if now is None:
         continue
     if k in Q_LIST:
         GOOD[k] = [*Q_LIST[k], now]
@@ -785,7 +798,7 @@ for k, f in F_ALL.items():
             and f["rs"] >= 60 and c4[-1] >= 15 and statistics.mean(c4) >= 15 and max(c4) < 200 and statistics.median(m4) >= 20
             and k not in (ADJ.get("인수") or {})):
         GOOD[k] = [auto_group(k, f), "", now]
-KEYS = sorted({k for lst in LIST.values() for k, _ in lst} | set(GOOD))
+KEYS = sorted({k for pid, lst in LIST.items() if pid != 6 for k, _ in lst} | set(GOOD))   # ⑥ 재평가는 화면 어디에도 안 쓴다
 snap = {}
 for pid, lst in LIST.items():
     for k, r in lst:
@@ -1056,7 +1069,7 @@ if True:
             px=[f["px"][0], f["px"][1]] + [r1(v) for v in f["px"][2:8]],
             rs=f.get("rs"), spot=spot(f), ai=ai_tag(k), per=r1(f["per"]), pbr=r1(f["pbr"], 2), nx=NEXT.get(k, "")[:10] if NEXT.get(k, "9999") != "9999" else "",
             tr=traits(f))
-        if k in GOOD:                                      # [분야 번호, 왜 좋은 회사, 지금 성장 1/앞으로 0, 최근 분기 매출 YoY, 영업이익률, 내년 매출 증가율]
+        if k in GOOD:                                      # [분야 번호, 왜 좋은 회사, 지금 성장 1/앞으로 0/주가가 먼저 2, 최근 분기 매출 YoY, 영업이익률, 내년 매출 증가율]
             STOCKS[k]["q"] = GOOD[k] + [r1(f["yo"][-1]), r1(f["om"][-1]), r1(f["g_rev"])]
 
 # ── 살 만한 것: 시장 안에서 상대 비교한 매력도(0~100) ──
@@ -1064,8 +1077,11 @@ if True:
 # 주가 힘(RS − 고점 대비 낙폭) 40 · 성장 20 · 싸다(PER ÷ 성장률) 15 · 마진 10 · 패턴 별 15 — 각 항목은 같은 시장 안 순위(백분위).
 # 주가가 센 종목 위주로 매일 갈아 끼운다(RS 60 미만·고점 대비 −25% 넘게 빠진 종목은 아예 뺀다).
 # 거품 거르기: 인수로 부푼 매출 성장은 인수 뒤끼리 비교한 성장만 쓰고, 이익률은 최근 4분기 평균으로 본다(한 분기 일회성 무시).
+# ⑥ 재평가 별은 세지 않는다(회원님 2026-12-25 — 가치주는 안 산다).
 BEST = {}
 for pid, lst in LIST.items():
+    if pid == 6:
+        continue
     for k, r in lst:
         BEST.setdefault(k, []).append(STAR_OF(r["sc"]))
 
@@ -1223,7 +1239,7 @@ with open(W_P, "w", encoding="utf-8") as fp:
 UNIV = {m: sum(1 for f in F_ALL.values() if f["mkt"] == m) for m in ("us", "jp", "hk")}
 asof = max((f["px"][0] for f in F_ALL.values()), default=TODAY.isoformat())
 
-HITS_OUT = {pid: [dict(k=k, s=STAR_OF(r["sc"])) for k, r in lst] for pid, lst in LIST.items()}
+HITS_OUT = {pid: [dict(k=k, s=STAR_OF(r["sc"])) for k, r in lst] for pid, lst in LIST.items() if pid != 6}
 # 위 검색칸이 찾는 종목: 실적이 있는 세 시장 종목 전부, 시총 큰 순. 한 줄 = 시장 첫 글자+코드|이름|영문 이름
 _nm = lambda t: " ".join((t or "").replace("|", " ").split())
 FIND = []
@@ -1231,7 +1247,7 @@ for k in sorted(F_ALL, key=lambda k: -F_ALL[k]["cap"]):
     ko, en = _nm(ko_name(k)), _nm((FC.get(k) or {}).get("name"))
     FIND.append(k[0] + k[3:] + "|" + ko + ("|" + en if en and en != ko else ""))
 DATA = dict(asof=asof, today=TODAY.isoformat(), groups=GROUPS, wprev=W_PREV, wprevd=W_PREV_DAY,
-            patterns=[dict(id=p["id"], short=p["short"]) for p in PATTERNS],
+            patterns=[dict(id=p["id"], short=p["short"]) for p in PATTERNS if p["id"] != 6],
             hits=HITS_OUT, stocks=STOCKS, names="\n".join(FIND))
 with open(os.path.join(HERE, "template.html"), encoding="utf-8") as fp:
     tpl = fp.read()
@@ -1243,6 +1259,7 @@ from collections import Counter
 print("대상", UNIV, "· 화면 종목", len(STOCKS), "· index.html", len(html) // 1024, "KB")
 print("좋은 회사", len(GOOD), {g: sum(1 for v in GOOD.values() if v[0] == i) for i, g in enumerate(GROUPS)},
       "· 새 후보", [ko_name(k) for k, v in GOOD.items() if not v[1]])
+print("주가가 먼저", [ko_name(k) for k, v in GOOD.items() if v[2] == 2])
 print("명단에서 쉬는 곳", [ko_name(k) for k in Q_LIST if k not in GOOD])
-for p in PATTERNS:
+for p in DATA["patterns"]:
     print(f"  {p['id']} {p['short']:<6}", dict(sorted(Counter(x["s"] for x in HITS_OUT[p["id"]]).items(), reverse=True)))
