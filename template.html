@@ -323,14 +323,41 @@ $('#foot').innerHTML=`투자 권유 아님 · 숫자는 어닝사무라이(SEC·
 const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ',cho=s=>[...s].map(c=>{const u=c.charCodeAt(0)-44032;return u>=0&&u<11172?CHO[u/588|0]:c}).join(''),isCho=s=>/^[ㄱ-ㅎ]+$/.test(s);   // 초성으로 찾기
 const sq=s=>s.toLowerCase().replace(/\s+/g,''),MX={u:'us',j:'jp',h:'hk'};
 const ALL=D.names.split('\n').map(s=>{const [c,n,e='']=s.split('|');return {k:MX[c[0]]+':'+c.slice(1),m:MX[c[0]],c:c.slice(1).toLowerCase(),n,a:sq(n),b:sq(e)}});
-function look(q){const out=[[],[],[],[]],C=isCho(q);
- for(const x of ALL){const g=C?((x.h=x.h||cho(x.a)).startsWith(q)?2:x.h.includes(q)?3:-1):x.c===q||x.c.replace(/^0+/,'')===q?0:x.c.startsWith(q)?1:x.a.startsWith(q)||x.b.startsWith(q)?2:x.a.includes(q)||x.b.includes(q)||x.c.includes(q)?3:-1;if(g>=0)out[g].push(x)}
+/* 치는 도중에도 찾기('래ㅇ', '무인ㅇ'). 어닝사무라이 build.py 와 같은 함수 */
+const hgUnits = q => {
+  const CH = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ', JO = ['', 'ㄱ', 'ㄲ', 'ㄱㅅ', 'ㄴ', 'ㄴㅈ', 'ㄴㅎ', 'ㄷ', 'ㄹ', 'ㄹㄱ', 'ㄹㅁ', 'ㄹㅂ', 'ㄹㅅ', 'ㄹㅌ', 'ㄹㅍ', 'ㄹㅎ', 'ㅁ', 'ㅂ', 'ㅂㅅ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+  const at = n => String.fromCharCode(44032 + n), ini = c => { const i = CH.indexOf(c) * 588; return '[' + c + at(i) + '-' + at(i + 587) + ']'; };
+  const A = [...q];
+  return A.map((c, i) => {
+    if (CH.includes(c)) return ini(c);
+    const u = c.charCodeAt(0) - 44032;
+    if (!(u >= 0 && u < 11172)) return c.replace(/[.*+?^${}()|[\]\\\/-]/g, '\\$&');
+    const v = (u / 28 | 0) % 21, t = u % 28, last = i === A.length - 1;
+    const tw = [[1, 5], [3, 7], [10, 11, 15]].find(g => g.includes(v)) || [v];
+    return '(?:' + tw.map(w => {
+      const b = (u / 588 | 0) * 588 + w * 28;
+      if (!last) return at(b + t);
+      if (!t) return '[' + at(b) + '-' + at(b + 27) + ']';
+      const j = JO[t], nx = j.slice(-1);
+      return at(b + t) + '|' + at(b + (j.length > 1 ? JO.indexOf(j[0]) : 0)) + ini(nx);
+    }).join('|') + ')';
+  });
+};
+let hgLast = {};
+const hgRe = q => {
+  if (hgLast.q === q) return hgLast;
+  const U = hgUnits(q);
+  return hgLast = { q, cho: /^[ㄱ-ㅎ]+$/.test(q), n: new RegExp(U.join('')), w: new RegExp('(^|[^0-9a-z가-힣ㄱ-ㅎ])(' + U.join("[\\s·.,&'()-]*") + ')', 'i') };
+};
+/* 제품·상표·회사 설명: 어닝사무라이가 만든 것을 검색칸에 손이 갈 때 한 번 받는다 */
+let FW=null,fwAsk=0;const fwLoad=()=>{if(fwAsk)return;fwAsk=1;fetch('https://cbturbomax.github.io/Earning-Samurai-Calendar/data/co/find.json?t='+Math.floor(Date.now()/864e5)).then(r=>r.ok?r.json():Promise.reject()).then(j=>{FW=j;if(document.activeElement===$('#q')&&$('#q').value.trim())find()}).catch(()=>{fwAsk=0})};
+function look(q){const out=[[],[],[],[],[]],C=isCho(q),R=hgRe(q);fwLoad();
+ for(const x of ALL){const g=C?((x.h=x.h||cho(x.a)).startsWith(q)?2:x.h.includes(q)?3:-1):x.c===q||x.c.replace(/^0+/,'')===q?0:x.c.startsWith(q)?1:!x.a.search(R.n)||x.b.startsWith(q)||FW&&FW[x.k]&&R.w.test(FW[x.k][0])?2:R.n.test(x.a)||x.b.includes(q)||x.c.includes(q)?3:FW&&q.length>1&&FW[x.k]&&R.w.test(FW[x.k][1])?4:-1;if(g>=0)out[g].push(x)}
  const w=esWin();let has=()=>true;if(w)try{const f=w.eval('rowOfKey');has=x=>!!f(x.k)}catch(e){}   // 어닝사무라이에 없는 회사(광산 등)는 상세창이 없어 뺀다
  const r=[];for(const x of out.flat()){if(r.length>=8)break;if(has(x))r.push(x)}return r}
 const q=$('#q'),ql=$('#ql');let hits=[],at=0;
 function find(){const s=sq(q.value);hits=[];at=0;
- if(s){hits=look(s);const c=s.charCodeAt(s.length-1)-0xAC00;
-  if(!hits.length&&c>=0&&c<11172&&c%28)hits=look(s.slice(0,-1)+String.fromCharCode(0xAC00+c-c%28))}   // 치는 중인 받침(코낟→코나)은 떼고 다시 찾는다
+ if(s)hits=look(s);
  drawFind()}
 function drawFind(){const s=sq(q.value),show=!!s&&!(/^[ㄱ-ㅎㅏ-ㅣ]+$/.test(s)&&!hits.length);
  ql.innerHTML=hits.length?hits.map((x,i)=>{const b=BEST[x.k];
@@ -338,7 +365,7 @@ function drawFind(){const s=sq(q.value),show=!!s&&!(/^[ㄱ-ㅎㅏ-ㅣ]+$/.test(s
  ql.hidden=!show;q.setAttribute('aria-expanded',String(show))}
 function shut(){ql.hidden=true;q.setAttribute('aria-expanded','false')}
 function go(x){if(!x)return;shut();q.value='';q.blur();openCo(x.k)}
-q.oninput=find;q.onfocus=()=>{if(q.value.trim())find()};
+q.oninput=find;q.onfocus=()=>{fwLoad();if(q.value.trim())find()};
 q.onkeydown=e=>{if(e.isComposing&&e.key!=='Escape')return;
  if(e.key==='Enter'){e.preventDefault();go(hits[at])}
  else if(e.key==='Escape'){shut();q.blur()}
