@@ -95,7 +95,7 @@ footer{margin-top:44px;font-size:15px;color:var(--mut);text-align:right}footer s
 
 /* 회사 상세 = 어닝사무라이 상세창(iframe) */
 .esd{position:fixed;inset:0;z-index:80;background:rgba(6,10,14,.82)}
-.esd iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;color-scheme:dark}
+.esd iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:transparent;color-scheme:normal}
 .esd.ready{background:transparent}
 .esdwait{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:var(--sub)}
 .esd.ready .esdwait{display:none}
@@ -150,7 +150,7 @@ footer{margin-top:44px;font-size:15px;color:var(--mut);text-align:right}footer s
 }
 @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 </style>
-</head>
+<script async src="https://shogun-cb.github.io/common/motion.js" data-peek=".wr"></script></head>
 <body>
 <header class="top"><div class="in">
  <h1><a class="brand" href="./"><img src="samurai-icon.png" width="54" height="54" alt=""><span>Screening <em>Samurai</em></span></a></h1>
@@ -320,10 +320,11 @@ $('#tbl').onclick=e=>{const th=e.target.closest('th'),tr=e.target.closest('tr.r'
 $('#foot').innerHTML=`투자 권유 아님 · 숫자는 어닝사무라이(SEC·TDnet·stockanalysis·야후·나스닥·JPX) · <span>${D.today}</span>`;
 
 /* ── 종목 검색: 실적이 있는 미국·일본·홍콩 종목 전부(시총 큰 순). 고르면 상세창 ── */
+const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ',cho=s=>[...s].map(c=>{const u=c.charCodeAt(0)-44032;return u>=0&&u<11172?CHO[u/588|0]:c}).join(''),isCho=s=>/^[ㄱ-ㅎ]+$/.test(s);   // 초성으로 찾기
 const sq=s=>s.toLowerCase().replace(/\s+/g,''),MX={u:'us',j:'jp',h:'hk'};
 const ALL=D.names.split('\n').map(s=>{const [c,n,e='']=s.split('|');return {k:MX[c[0]]+':'+c.slice(1),m:MX[c[0]],c:c.slice(1).toLowerCase(),n,a:sq(n),b:sq(e)}});
-function look(q){const out=[[],[],[],[]];
- for(const x of ALL){const g=x.c===q||x.c.replace(/^0+/,'')===q?0:x.c.startsWith(q)?1:x.a.startsWith(q)||x.b.startsWith(q)?2:x.a.includes(q)||x.b.includes(q)||x.c.includes(q)?3:-1;if(g>=0)out[g].push(x)}
+function look(q){const out=[[],[],[],[]],C=isCho(q);
+ for(const x of ALL){const g=C?((x.h=x.h||cho(x.a)).startsWith(q)?2:x.h.includes(q)?3:-1):x.c===q||x.c.replace(/^0+/,'')===q?0:x.c.startsWith(q)?1:x.a.startsWith(q)||x.b.startsWith(q)?2:x.a.includes(q)||x.b.includes(q)||x.c.includes(q)?3:-1;if(g>=0)out[g].push(x)}
  const w=esWin();let has=()=>true;if(w)try{const f=w.eval('rowOfKey');has=x=>!!f(x.k)}catch(e){}   // 어닝사무라이에 없는 회사(광산 등)는 상세창이 없어 뺀다
  const r=[];for(const x of out.flat()){if(r.length>=8)break;if(has(x))r.push(x)}return r}
 const q=$('#q'),ql=$('#ql');let hits=[],at=0;
@@ -365,7 +366,7 @@ function esClose(){esd.hidden=true;esd.classList.remove('ready');esWant=null;doc
  const w=esWin();if(w){const b=w.document.getElementById('mdBack');if(b&&!b.hidden)try{w.closeModal()}catch(e){}}}
 function esPrep(){const w=esWin();if(!w)return null;const d=w.document;
  if(!d.getElementById('esdCss')){const st=d.createElement('style');st.id='esdCss';st.textContent=ES_CSS;d.head.appendChild(st)}
- if(!esObs||esObs.d!==d){const b=d.getElementById('mdBack');esObs=new MutationObserver(()=>{if(b.hidden&&!esd.hidden)esClose()});esObs.d=d;esObs.observe(b,{attributes:true,attributeFilter:['hidden']})}
+ if(!esObs||esObs.d!==d){const b=d.getElementById('mdBack');esObs=new MutationObserver(()=>{if(b.hidden&&!esd.hidden)setTimeout(()=>{if(b.hidden&&!esd.hidden)esClose()},b.classList.contains('mdout')||document.hidden?180:30)});esObs.d=d;esObs.observe(b,{attributes:true,attributeFilter:['hidden']})}
  return w}
 function esShow(){const w=esPrep();if(!w||!esWant)return;const k=esWant;
  let ok=false;try{ok=w.eval('!!rowOfKey('+JSON.stringify(k)+')')}catch(e){}
@@ -377,6 +378,8 @@ function openCo(k){hideTip();esWant=k;$('#esdWait').textContent='불러오는 �
  esLoad();if(esWin())esShow()}
 esd.addEventListener('click',e=>{if(e.target===esd||e.target.id==='esdWait')esClose()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!esd.hidden)esClose()});
+/* 미리보기 카드(쇼군 common/motion.js)가 쓸 숫자. 숨은 창이 아직 안 열렸으면 카드도 안 뜬다 */
+window.samuraiPeek=k=>{const w=esWin();return w&&esd.hidden?w.eval('coNeed')(k).then(()=>{const f=w.eval('D').fin[k],r=w.eval('rowOfKey')(k);return f&&{name:r?r[2]:k,cur:f.cur,points:f.points}}):null};
 /* PC 는 미리 열어 둔다(처음 누를 때 기다리지 않게). 폰은 처음 누를 때 연다. */
 if(!matchMedia('(pointer:coarse)').matches)addEventListener('load',()=>setTimeout(esLoad,1500));
 
